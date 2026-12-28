@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+@source inline('contents');
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Komponen dasar berasal dari shadcn-svelte (src/lib/components/ui). Nama warna di bawah memakai
+  nama baku shadcn, jadi komponen baru dari `npx shadcn-svelte add` langsung memakai gaya Sprintline.
+
+  Arah: hitam-putih, satu warna (merah bata), dan motif batang dari logo.
+  - Merah bata (mark, destructive) hanya untuk yang perlu perhatian: sedang berjalan, lewat tenggat, mendesak, gagal, menghapus.
+  - Menu dan halaman masuk selalu hitam (shell), agar area kerja menjadi bagian paling terang.
+  - Judul besar dan tebal menjadi pemisah bagian, sehingga daftar tidak perlu dibungkus kotak.
+  - Font bawaan perangkat: tidak ada yang perlu diunduh.
+*/
+@theme {
+  --color-background: #eeeeec;
+  --color-foreground: #141413;
+  --color-card: #ffffff;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+  --color-primary: #141413;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-muted);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-muted: #e2e2df;
+  --color-muted-foreground: #5c5c59;
+  --color-accent: var(--color-muted);
+  --color-accent-foreground: var(--color-foreground);
+  --color-destructive: var(--color-mark);
+  --color-border: #d3d3d0;
+  --color-input: #858581;
+  --color-ring: var(--color-foreground);
+
+  /* Khusus Sprintline */
+  --color-mark: #b5391f;
+  --color-shell: #141413;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Segoe UI Variable Display', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Kelas .dark dipasang oleh public/theme.js menurut pilihan pengguna atau perangkat. */
+.dark {
+  --color-background: #191918;
+  --color-foreground: #f2f2f0;
+  --color-card: #262625;
+  --color-primary: #f2f2f0;
+  --color-primary-foreground: #141413;
+  --color-muted: #333331;
+  --color-muted-foreground: #a6a6a2;
+  --color-border: #3a3a38;
+  --color-input: #7c7c78;
+  --color-mark: #f0836a;
+  --color-shell: #0b0b0a;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply min-h-dvh bg-background font-sans text-foreground antialiased; }
+  h1 { @apply font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl; }
+  h2 { @apply font-display text-lg font-bold tracking-tight; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  button, select, summary, label:has([type='checkbox']), [type='checkbox'], [type='color'] { @apply cursor-pointer; }
+  :disabled { @apply cursor-not-allowed; }
+  option { @apply bg-popover text-popover-foreground; }
+}
+
+@layer components {
+  .link { @apply font-medium underline decoration-input underline-offset-4 hover:decoration-2 hover:decoration-foreground; }
+  /* Daftar tanpa kotak: garis tebal di atas menandai awal bagian. */
+  .rows { @apply divide-y divide-border border-t-2 border-b border-t-foreground; }
+  .tab { @apply inline-flex min-h-11 shrink-0 items-center border-b-4 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground; }
+  .hint { @apply text-sm text-muted-foreground; }
+
+  .shell { @apply bg-shell text-white; }
+  .shell :focus-visible { @apply outline-white; }
+  .shell-label { @apply px-3 pt-5 pb-1 text-sm text-white/65; }
+  .shell-item { @apply flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-white/85 hover:bg-white/15 hover:text-white active:translate-y-px aria-[current=page]:bg-white aria-[current=page]:font-bold aria-[current=page]:text-[#141413] aria-[current=true]:font-bold aria-[current=true]:text-white; }
+}
+
+/* Daftar pilihan disamakan dengan Popover. HP dan peramban lama tetap memakai pemilih bawaannya.
+   Sengaja di luar @layer agar menang atas `appearance-none`. */
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    [data-slot='native-select'], [data-slot='native-select']::picker(select) { appearance: base-select; }
+    [data-slot='native-select']::picker-icon { display: none; }
+    [data-slot='native-select']::picker(select) { @apply mt-1 max-h-72 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md; }
+    [data-slot='native-select'] option { @apply min-h-9 rounded-md px-2 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none; }
+    [data-slot='native-select'] option:checked { @apply font-bold; }
+  }
+}
