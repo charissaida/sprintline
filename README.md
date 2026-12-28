@@ -34,6 +34,8 @@ Atur `DB_DRIVER=postgres` dan `DATABASE_URL` di `.env`. Tabel dibuat otomatis sa
 2. Dengan `.env` masih `DB_DRIVER=sqlite`, jalankan `go run ./cmd/sprintline db copy "postgres://..."`. Database tujuan harus kosong. Alamatnya juga bisa diisi lewat `COPY_TO_DATABASE_URL`.
 3. Ubah `DB_DRIVER` dan `DATABASE_URL`, lalu jalankan aplikasi. Berkas SQLite tidak diubah.
 
+Lampiran selalu disimpan di `data/files`, juga saat memakai PostgreSQL. Sertakan folder itu dalam setiap backup.
+
 ## Pengujian
 
 ```sh
@@ -59,6 +61,7 @@ Jalankan di belakang reverse proxy HTTPS dengan `BASE_URL=https://...`, SMTP yan
 | `cmd/sprintline` | Titik masuk (`serve`, `migrate`, `db copy`) |
 | `internal/api` | HTTP, hak akses, pembatasan percobaan, pengujian keamanan |
 | `internal/store` | Satu-satunya tempat SQL ditulis |
+| `internal/storage` | Berkas lampiran di disk |
 | `internal/auth` | Password dan token |
 | `internal/jobs` | Email latar belakang |
 | `migrations` | Skema per database |

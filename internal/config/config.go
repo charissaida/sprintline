@@ -27,6 +27,9 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 }
 
+// FilesDir berisi lampiran.
+func (c Config) FilesDir() string { return filepath.Join(c.DataDir, "files") }
+
 // Load memvalidasi pengaturan sejak awal agar salah konfigurasi tidak lolos ke produksi.
 func Load() (Config, error) {
 	if err := loadDotEnv(".env"); err != nil {

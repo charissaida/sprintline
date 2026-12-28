@@ -250,7 +250,7 @@ func TestIssueFields(t *testing.T) {
 		q := "/api/projects/" + p
 		v := a.issue(p, obj{"title": "  Rapikan \n judul ", "description": "<script>alert(1)</script>'; DROP TABLE issues; --", "priority": "high",
 			"estimate": 3, "start_date": "2026-01-01", "due_date": "2026-01-31", "assignees": []string{a.id, a.id}})
-		if v.Title != "Rapikan judul" || *v.Estimate != 3 || len(v.Assignees) != 1 || !strings.HasPrefix(v.Description, "<script>") || v.Number != 1 {
+		if v.Title != "Rapikan judul" || *v.Estimate != 3 || len(v.Assignees) != 1 || strings.Contains(v.Description, "script") || !strings.Contains(v.Description, "DROP TABLE") || v.Number != 1 {
 			t.Fatalf("%+v", v)
 		}
 		r := parse[store.IssueDetail](e, e.want(a.do("PATCH", q+"/issues/"+v.ID, obj{"version": 1, "due_date": nil, "estimate": nil, "assignees": []string{}}), 200))
@@ -438,13 +438,13 @@ func TestCopyDatabase(t *testing.T) {
 
 // Kedua berkas migrasi harus menghasilkan kolom yang sama.
 func TestMigrationsMatch(t *testing.T) {
-	for _, name := range []string{"00001_init.sql", "00002_projects.sql"} {
+	for _, name := range []string{"00001_init.sql", "00002_projects.sql", "00003_timeline.sql"} {
 		a, err := os.ReadFile("../../migrations/sqlite/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		b, _ := os.ReadFile("../../migrations/postgres/" + name)
-		if string(a) != string(b) {
+		if string(a) != strings.ReplaceAll(string(b), "chr(", "char(") { // satu-satunya beda nama fungsi
 			t.Errorf("%s berbeda", name)
 		}
 	}

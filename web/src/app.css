@@ -74,6 +74,24 @@
   .rows { @apply divide-y divide-border border-t-2 border-b border-t-foreground; }
   .tab { @apply inline-flex min-h-11 shrink-0 items-center border-b-4 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground; }
   .hint { @apply text-sm text-muted-foreground; }
+  .text-action { @apply min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline; }
+
+  /* Teks dari editor. Berlaku sama saat ditulis dan saat dibaca. */
+  .prose { @apply text-base wrap-anywhere md:text-sm; }
+  .prose > * + *, .prose li > * + * { @apply mt-2; }
+  .prose h3 { @apply font-display text-lg font-bold; }
+  .prose ul { @apply list-disc pl-5; }
+  .prose ol { @apply list-decimal pl-6; }
+  .prose a { @apply font-medium underline underline-offset-2; }
+  .prose blockquote { @apply pl-4 text-muted-foreground italic; }
+  .prose code { @apply rounded-sm bg-border px-1 font-mono text-[0.9em]; }
+  .prose pre { @apply overflow-x-auto rounded-lg bg-border p-3; }
+  .prose pre code { @apply bg-transparent p-0; }
+  .prose hr { @apply my-3 border-t border-border; }
+  .ProseMirror { white-space: break-spaces; }
+  .ProseMirror pre { white-space: pre; }
+  .ProseMirror-gapcursor { @apply hidden; }
+  .ProseMirror-trailingBreak { @apply inline; }
 
   .shell { @apply bg-shell text-white; }
   .shell :focus-visible { @apply outline-white; }

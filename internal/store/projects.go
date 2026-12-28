@@ -282,6 +282,9 @@ func (s *Store) UpdateProject(ctx context.Context, userID string, in Project) er
 
 func (s *Store) DeleteProject(ctx context.Context, userID, id string) error {
 	return s.inProject(ctx, userID, id, RoleAdmin, func(c conn, _ Project) error {
+		if err := dropFiles(ctx, c, "i.project_id = ?", id); err != nil {
+			return err
+		}
 		if _, err := c.exec(ctx, "DELETE FROM issues WHERE project_id = ?", id); err != nil {
 			return err
 		}

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"sprintline/internal/storage"
 	"sprintline/internal/store"
 )
 
@@ -16,11 +17,12 @@ type Worker struct {
 	Store   *store.Store
 	Mailer  Mailer
 	BaseURL string
+	Files   storage.Disk
 	wake    chan struct{}
 }
 
-func New(s *store.Store, m Mailer, baseURL string) *Worker {
-	return &Worker{Store: s, Mailer: m, BaseURL: baseURL, wake: make(chan struct{}, 1)}
+func New(s *store.Store, m Mailer, baseURL string, files storage.Disk) *Worker {
+	return &Worker{Store: s, Mailer: m, BaseURL: baseURL, Files: files, wake: make(chan struct{}, 1)}
 }
 
 // Wake membuat job yang baru masuk langsung dikerjakan.
@@ -73,6 +75,13 @@ func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 }
 
 func (w *Worker) handle(ctx context.Context, j store.Job) error {
+	if j.Type == store.JobDeleteFile {
+		var key string
+		if err := json.Unmarshal([]byte(j.Payload), &key); err != nil {
+			return err
+		}
+		return w.Files.Delete(key)
+	}
 	if j.Type != store.JobEmail {
 		return fmt.Errorf("jenis job tidak dikenal: %s", j.Type)
 	}

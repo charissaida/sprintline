@@ -1,12 +1,11 @@
 <script lang="ts">
   import type { Issue } from '../lib/api'
-  import { showDate, today, type ProjectData } from '../lib/project.svelte'
+  import { initials, showDate, today, type ProjectData } from '../lib/project.svelte'
   import { t } from '../lib/i18n.svelte'
   let { data, issue }: { data: ProjectData; issue: Issue } = $props()
   const people = $derived((data.detail?.people ?? []).filter((p) => issue.assignees.includes(p.user_id)))
   const group = $derived(data.detail?.states.find((s) => s.id === issue.state_id)?.group)
   const late = $derived(!!issue.due_date && issue.due_date < today() && group !== 'completed' && group !== 'cancelled')
-  const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase()
 </script>
 
 {#if issue.due_date}

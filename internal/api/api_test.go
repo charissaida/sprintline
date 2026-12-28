@@ -21,6 +21,7 @@ import (
 
 	"sprintline/internal/config"
 	"sprintline/internal/jobs"
+	"sprintline/internal/storage"
 	"sprintline/internal/store"
 )
 
@@ -45,6 +46,7 @@ type env struct {
 	raw    *sql.DB
 	mail   *fakeMailer
 	worker *jobs.Worker
+	files  string
 }
 
 type client struct {
@@ -102,10 +104,10 @@ func newEnv(t *testing.T, driver, dsn string) *env {
 		t.Fatal(err)
 	}
 	m := &fakeMailer{}
-	cfg := config.Config{BaseURL: "https://sprintline.test", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}}
-	w := jobs.New(st, m, cfg.BaseURL)
+	cfg := config.Config{DataDir: t.TempDir(), BaseURL: "https://sprintline.test", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}}
+	w := jobs.New(st, m, cfg.BaseURL, storage.New(cfg.FilesDir()))
 	files := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>x</title>")}}
-	e := &env{t: t, store: st, raw: raw, mail: m, worker: w}
+	e := &env{t: t, store: st, raw: raw, mail: m, worker: w, files: cfg.FilesDir()}
 	e.srv = httptest.NewServer(New(cfg, st, func() {}, files))
 	t.Cleanup(func() { e.srv.Close(); raw.Close(); st.Close() })
 	return e

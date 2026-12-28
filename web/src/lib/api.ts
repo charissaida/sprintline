@@ -42,6 +42,11 @@ export type Issue = {
 }
 export type IssueDetail = Issue & { description: string }
 
+export type Comment = { id: string; author_id: string | null; author: string; body: string; version: number; created_at: number }
+export type Activity = { id: string; actor: string; verb: string; old: string; new: string; created_at: number }
+export type Attachment = { id: string; uploaded_by: string | null; name: string; type: string; size: number }
+export type Timeline = { creator: string; comments: Comment[]; activities: Activity[]; more: boolean; attachments: Attachment[] }
+
 export const priorityNames: Record<Priority, Key> = { urgent: 'Mendesak', high: 'Tinggi', medium: 'Sedang', low: 'Rendah', none: 'Tanpa prioritas' }
 export const groupNames: Record<Group, Key> = {
   backlog: 'Backlog',
@@ -64,12 +69,13 @@ export class ApiError extends Error {
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
+  const file = body instanceof Blob
   try {
     res = await fetch('/api' + path, {
       method,
       // Server memakai bahasa ini untuk pesan kesalahan, email, dan status proyek baru.
-      headers: { 'Accept-Language': lang.value, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'Accept-Language': lang.value, ...(body !== undefined && { 'Content-Type': file ? 'application/octet-stream' : 'application/json' }) },
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, t('Tidak dapat terhubung ke server. Periksa koneksi Anda.'))

@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"sprintline/internal/config"
+	"sprintline/internal/storage"
 	"sprintline/internal/store"
 )
 
@@ -33,6 +34,7 @@ type Server struct {
 	wake  func()
 	limit *limiter
 	hub   *hub
+	files storage.Disk
 	http.Handler
 }
 
@@ -55,7 +57,7 @@ func bad(msg string) error { return apiError{http.StatusBadRequest, msg} }
 var errLimited = apiError{http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi beberapa menit lagi."}
 
 func New(cfg config.Config, st *store.Store, wake func(), files fs.FS) *Server {
-	s := &Server{cfg: cfg, store: st, wake: wake, limit: &limiter{hits: map[string]*window{}}, hub: newHub()}
+	s := &Server{cfg: cfg, store: st, wake: wake, limit: &limiter{hits: map[string]*window{}}, hub: newHub(), files: storage.New(cfg.FilesDir())}
 	api := http.NewServeMux()
 	open := func(p string, h handler) { api.Handle(p, s.wrap(h)) }
 	// Semua rute lain memakai private, sehingga login tidak bisa terlupa diperiksa.
@@ -93,6 +95,13 @@ func New(cfg config.Config, st *store.Store, wake func(), files fs.FS) *Server {
 	private("PATCH /api/projects/{p}/issues/{id}", s.updateIssue)
 	private("POST /api/projects/{p}/issues/{id}/move", s.moveIssue)
 	private("DELETE /api/projects/{p}/issues/{id}", s.deleteIssue)
+	private("GET /api/projects/{p}/issues/{id}/timeline", s.timeline)
+	private("POST /api/projects/{p}/issues/{id}/comments", s.createComment)
+	private("PATCH /api/projects/{p}/issues/{id}/comments/{comment}", s.updateComment)
+	private("DELETE /api/projects/{p}/issues/{id}/comments/{comment}", s.deleteComment)
+	private("DELETE /api/projects/{p}/issues/{id}/attachments/{attachment}", s.deleteAttachment)
+	api.Handle("POST /api/projects/{p}/issues/{id}/attachments", s.transfer(s.auth(s.upload)))
+	api.Handle("GET /api/projects/{p}/attachments/{attachment}", s.transfer(s.auth(s.download)))
 	api.Handle("GET /api/projects/{p}/events", s.stream(s.auth(s.events)))
 	private("PATCH /api/workspaces/{ws}/members/{user}", s.updateMember)
 	private("DELETE /api/workspaces/{ws}/members/{user}", s.removeMember)
@@ -190,7 +199,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &used):
 		a = apiError{http.StatusBadRequest, fmt.Sprintf(translate(r, stateUsed), int(used))}
 	case errors.Is(err, store.ErrStale):
-		a = apiError{http.StatusConflict, "Tugas ini baru saja diubah orang lain."}
+		a = apiError{http.StatusConflict, "Data ini sudah berubah sejak Anda membukanya."}
 	case errors.Is(err, store.ErrNotFound):
 		a = apiError{http.StatusNotFound, "Data tidak ditemukan."}
 	case errors.Is(err, store.ErrForbidden):

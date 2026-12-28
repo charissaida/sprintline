@@ -9,9 +9,11 @@ import (
 )
 
 const (
-	JobEmail    = "email"
-	JobLease    = 2 * time.Minute
-	maxAttempts = 8
+	JobEmail = "email"
+	// JobDeleteFile berisi kunci satu berkas lampiran yang datanya sudah dihapus.
+	JobDeleteFile = "delete_file"
+	JobLease      = 2 * time.Minute
+	maxAttempts   = 8
 )
 
 type Job struct {

@@ -1,23 +1,31 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
-  import { ApiError, message, priorityNames, type IssueDetail, type Priority } from '../lib/api'
+  import { ApiError, message, priorityNames, read, type IssueDetail, type Priority, type Timeline as TimelineData } from '../lib/api'
   import { byOrder, type ProjectData } from '../lib/project.svelte'
   import { session } from '../lib/state.svelte'
   import { setField } from '../lib/project.svelte'
   import { notify } from '../lib/notify'
   import * as Sheet from '$lib/components/ui/sheet'
+  import Attachments from './Attachments.svelte'
   import Picker from './Picker.svelte'
   import StateSelect from './StateSelect.svelte'
+  import Timeline from './Timeline.svelte'
   import { t } from '../lib/i18n.svelte'
 
   let { data, number, base, canEdit, close }: { data: ProjectData; number: number; base: string; canEdit: boolean; close: () => void } = $props()
   let saved = $state.raw<IssueDetail | null>(null)
   let title = $state('')
   let description = $state('')
+  let editing = $state(false)
+  let editorKey = $state(0)
+  let timeline = $state.raw<TimelineData | null>(null)
+  let timelineError = $state('')
+  let commentDirty = $state(false)
   let conflict = $state(false)
   let error = $state('')
   let busy = $state(false)
@@ -44,12 +52,31 @@
     return () => (stale = true)
   })
 
+  let asked = 0
+  async function loadTimeline() {
+    const turn = ++asked
+    try {
+      const d = await read<TimelineData>(`${data.path}/issues/${issue!.id}/timeline`)
+      if (turn !== asked) return // jawaban lama tidak boleh menimpa yang lebih baru
+      timeline = d
+      timelineError = ''
+    } catch (e) {
+      if (!timeline) timelineError = message(e)
+    }
+  }
+  // Dimuat ulang saat tugasnya, komentarnya, atau lampirannya berubah.
+  const revision = $derived(issue && `${issue.version} ${data.changes.get(issue.id) ?? 0} ${data.changes.get('') ?? 0}`)
+  $effect(() => {
+    if (revision) untrack(loadTimeline)
+  })
+
   function adopt(d: IssueDetail) {
     const textChanged = !!saved && (d.title !== saved.title || d.description !== saved.description)
     if (saved && dirty && textChanged) {
       conflict = title !== d.title || description !== d.description
     } else if (!dirty) {
       title = d.title
+      if (description !== d.description) editorKey++ // editor yang terbuka memakai isi terbaru
       description = d.description
     }
     saved = d
@@ -68,6 +95,7 @@
         description = d.description
         saved = d
       }
+      editing = false
       conflict = false
       notify(t('Tersimpan.'))
     }
@@ -78,10 +106,11 @@
     title = saved!.title
     description = saved!.description
     conflict = false
+    editing = false
   }
 
   function leave() {
-    if (dirty && !confirm(t('Perubahan judul atau deskripsi belum disimpan. Tutup tanpa menyimpan?'))) return
+    if ((dirty || commentDirty) && !confirm(t('Tulisan Anda belum disimpan. Tutup tanpa menyimpan?'))) return
     close()
   }
 
@@ -141,10 +170,29 @@
         </div>
       {/if}
       <Label>{t('Judul')}<Textarea class="min-h-11" rows={1} maxlength={250} disabled={!canEdit} bind:value={title}></Textarea></Label>
-      <Label>{t('Deskripsi')}<Textarea class="min-h-32" maxlength={20000} disabled={!canEdit} bind:value={description}></Textarea></Label>
-      {#if dirty}
+      <section>
+        <div class="flex min-h-11 items-center justify-between">
+          <h2 class="font-sans text-sm font-medium">{t('Deskripsi')}</h2>
+          {#if canEdit && !editing && description}<button class="text-action -mr-2" aria-label={t('Ubah deskripsi')} onclick={() => (editing = true)}>{t('Ubah')}</button>{/if}
+        </div>
+        {#if editing}
+          {#await import('../lib/Editor.svelte')}
+            <p class="hint" role="status">{t('Memuat…')}</p>
+          {:then m}
+            {#key editorKey}<m.default value={description} label={t('Deskripsi')} onchange={(v) => (description = v)} />{/key}
+          {:catch}
+            <p role="alert" class="text-sm text-destructive">{t('Editor tidak dapat dimuat. Periksa koneksi Anda.')}</p>
+          {/await}
+        {:else if description}
+          <!-- Sudah dibersihkan server, lihat internal/api/html.go. -->
+          <div class="prose">{@html description}</div>
+        {:else if canEdit}
+          <Button variant="outline" class="w-full justify-start font-normal text-muted-foreground" onclick={() => (editing = true)}>{t('Tulis deskripsi')}</Button>
+        {:else}<p class="hint">{t('Belum ada deskripsi.')}</p>{/if}
+      </section>
+      {#if dirty || editing}
         <div class="flex gap-2">
-          <Button disabled={busy || conflict || !title.trim()} onclick={save}>{busy ? t('Menyimpan…') : t('Simpan')}</Button>
+          <Button disabled={busy || conflict || !dirty || !title.trim()} onclick={save}>{busy ? t('Menyimpan…') : t('Simpan')}</Button>
           <Button variant="outline" disabled={busy} onclick={loadLatest}>{t('Batalkan')}</Button>
         </div>
       {/if}
@@ -184,6 +232,13 @@
           </form>
         {:else if !children.length}<p class="hint mt-1">{t('Belum ada subtugas.')}</p>{/if}
       </section>
+
+      {#if timeline}
+        <Attachments {data} {issue} files={timeline.attachments} {canEdit} reload={loadTimeline} />
+        <Timeline {data} {issue} {timeline} reload={loadTimeline} bind:dirty={commentDirty} />
+      {:else if timelineError}
+        <p role="alert" class="border-t border-border pt-4">{timelineError}</p>
+      {:else}<p class="hint border-t border-border pt-4" role="status">{t('Memuat…')}</p>{/if}
     </div>
   {:else}
     <p class="hint p-6" role="status">{t('Memuat…')}</p>

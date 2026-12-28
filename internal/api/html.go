@@ -1,0 +1,39 @@
+package api
+
+import (
+	"html"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/microcosm-cc/bluemonday"
+)
+
+// htmlPolicy hanya mengizinkan elemen yang dihasilkan editor. Daftar ini pasangan dari
+// ekstensi di web/src/lib/Editor.svelte.
+var htmlPolicy = func() *bluemonday.Policy {
+	p := bluemonday.NewPolicy()
+	p.AllowElements("p", "br", "strong", "em", "s", "u", "code", "pre", "blockquote", "ul", "ol", "li", "h3", "hr")
+	p.AllowAttrs("start").Matching(regexp.MustCompile(`^\d{1,6}$`)).OnElements("ol")
+	p.AllowAttrs("href").OnElements("a")
+	p.AllowURLSchemes("http", "https", "mailto")
+	p.RequireParseableURLs(true)
+	p.RequireNoFollowOnLinks(true)
+	p.AddTargetBlankToFullyQualifiedLinks(true)
+	return p
+}()
+
+var textOnly = bluemonday.StrictPolicy()
+
+// cleanHTML membuang semua yang tidak diizinkan. Isi tanpa teks dianggap kosong.
+func cleanHTML(s string) string {
+	s = htmlPolicy.Sanitize(s)
+	if strings.TrimSpace(html.UnescapeString(textOnly.Sanitize(s))) == "" {
+		return ""
+	}
+	return s
+}
+
+const maxHTML = 50000
+
+func tooLong(s string) bool { return utf8.RuneCountInString(s) > maxHTML }

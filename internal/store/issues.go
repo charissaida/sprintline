@@ -342,8 +342,10 @@ func (s *Store) UpdateIssue(ctx context.Context, userID, projectID, id string, v
 		if err := f.saveLinks(ctx, c, id); err != nil {
 			return err
 		}
-		out, err = issueByID(ctx, c, projectID, id)
-		return err
+		if out, err = issueByID(ctx, c, projectID, id); err != nil {
+			return err
+		}
+		return recordChanges(ctx, c, userID, cur, out)
 	})
 	return out, err
 }
@@ -353,7 +355,8 @@ func (s *Store) UpdateIssue(ctx context.Context, userID, projectID, id string, v
 // semua tugas yang urutannya berubah.
 func (s *Store) MoveIssue(ctx context.Context, userID, projectID, id, stateID, beforeID string) (changed []Issue, err error) {
 	err = s.inProject(ctx, userID, projectID, RoleMember, func(c conn, p Project) error {
-		if _, err := issueByID(ctx, c, projectID, id); err != nil {
+		cur, err := issueByID(ctx, c, projectID, id)
+		if err != nil {
 			return err
 		}
 		f := IssueFields{StateID: Opt[string]{Set: true, Value: &stateID}}
@@ -388,6 +391,11 @@ func (s *Store) MoveIssue(ctx context.Context, userID, projectID, id, stateID, b
 			d, err := issueByID(ctx, c, projectID, one)
 			if err != nil {
 				return err
+			}
+			if one == id {
+				if err := recordChanges(ctx, c, userID, cur, d); err != nil {
+					return err
+				}
 			}
 			changed = append(changed, d.Issue)
 		}
@@ -428,6 +436,9 @@ func (s *Store) DeleteIssue(ctx context.Context, userID, projectID, id string) e
 		}
 		if p.Role != RoleAdmin && (cur.CreatedBy == nil || *cur.CreatedBy != userID) {
 			return ErrForbidden
+		}
+		if err := dropFiles(ctx, c, "i.id = ?", id); err != nil {
+			return err
 		}
 		_, err = c.exec(ctx, "DELETE FROM issues WHERE id = ?", id)
 		return err

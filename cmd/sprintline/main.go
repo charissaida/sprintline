@@ -15,6 +15,7 @@ import (
 	"sprintline/internal/api"
 	"sprintline/internal/config"
 	"sprintline/internal/jobs"
+	"sprintline/internal/storage"
 	"sprintline/internal/store"
 	"sprintline/web"
 )
@@ -63,7 +64,7 @@ func run() error {
 		slog.Warn("SMTP belum diatur: email disimpan sebagai berkas", "folder", cfg.DataDir+"/outbox")
 	}
 
-	worker := jobs.New(st, jobs.NewMailer(cfg), cfg.BaseURL)
+	worker := jobs.New(st, jobs.NewMailer(cfg), cfg.BaseURL, storage.New(cfg.FilesDir()))
 	var wg sync.WaitGroup
 	wg.Go(func() { worker.Run(ctx) })
 	defer wg.Wait()

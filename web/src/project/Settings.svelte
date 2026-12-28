@@ -174,7 +174,7 @@
             {#each addable as m (m.user_id)}<option value={m.user_id}>{m.name}</option>{/each}
           </NativeSelect>
           <NativeSelect class="w-auto" aria-label={t('Role proyek')} bind:value={personRole}>
-            <option value="member">{t('Anggota')}</option><option value="guest">{t('Tamu (hanya melihat)')}</option><option value="admin">Admin</option>
+            <option value="member">{t('Anggota')}</option><option value="guest">{t('Tamu (melihat dan berkomentar)')}</option><option value="admin">Admin</option>
           </NativeSelect>
           <Button type="submit" variant="outline" disabled={busy}>{t('Tambahkan')}</Button>
         </form>

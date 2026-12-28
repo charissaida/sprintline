@@ -237,8 +237,11 @@ func checkFields(f *store.IssueFields) error {
 			return bad("Judul harus 1-250 karakter.")
 		}
 	}
-	if v := f.Description.Value; v != nil && utf8.RuneCountInString(*v) > 20000 {
-		return bad("Deskripsi maksimal 20.000 karakter.")
+	if v := f.Description.Value; v != nil {
+		if tooLong(*v) {
+			return bad("Deskripsi terlalu panjang.")
+		}
+		*v = cleanHTML(*v)
 	}
 	if v := f.Priority.Value; v != nil && !priorities[*v] {
 		return bad("Prioritas tidak dikenal.")
@@ -337,6 +340,7 @@ func (s *Server) deleteIssue(w http.ResponseWriter, r *http.Request, u store.Use
 	id := r.PathValue("id")
 	err := s.store.DeleteIssue(r.Context(), u.ID, r.PathValue("p"), id)
 	if err == nil {
+		s.wake() // lampirannya dihapus di latar belakang
 		s.hub.publish(r.PathValue("p"), "deleted", map[string]string{"id": id})
 	}
 	return noContent(w, err)

@@ -14,6 +14,8 @@ export class ProjectData {
   loaded = $state(false)
   failed = $state('')
   error = $state('')
+  /** Naik setiap kali komentar atau lampiran sebuah tugas berubah. Kunci kosong berarti semuanya. */
+  changes = new SvelteMap<string, number>()
 
   #server = new Map<string, Issue>()
   #ops: Op[] = []
@@ -43,7 +45,8 @@ export class ProjectData {
   #connect() {
     const es = (this.#source = new EventSource('/api' + this.path + '/events'))
     // "ready" juga datang setelah tersambung ulang; kejadian yang terlewat ditutup dengan memuat ulang.
-    es.addEventListener('ready', () => this.load())
+    es.addEventListener('ready', () => (this.load(), this.#bump('')))
+    es.addEventListener('timeline', (e) => this.#bump(JSON.parse(e.data).id))
     es.addEventListener('reload', () => this.load())
     es.addEventListener('project', () => this.loadDetail().catch(() => {}))
     es.addEventListener('issue', (e) => this.#accept(JSON.parse(e.data)))
@@ -53,6 +56,10 @@ export class ProjectData {
       if (es.readyState !== EventSource.CLOSED || this.#closed) return
       this.#timer = setTimeout(() => this.#connect(), 10_000)
     }
+  }
+
+  #bump(id: string) {
+    this.changes.set(id, (this.changes.get(id) ?? 0) + 1)
   }
 
   async loadDetail() {
@@ -192,6 +199,8 @@ const long = $derived(new Intl.DateTimeFormat(locale(), { day: 'numeric', month:
 export function showDate(d: string) {
   return (d.slice(0, 4) === String(new Date().getFullYear()) ? short : long).format(new Date(d + 'T00:00:00Z'))
 }
+
+export const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase()
 
 export function today() {
   const d = new Date()
