@@ -10,7 +10,7 @@
   import { t } from '../lib/i18n.svelte'
 
   let { data, issues, base, canEdit }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean } = $props()
-  type By = 'state' | 'priority' | 'assignee'
+  type By = 'state' | 'priority' | 'assignee' | 'cycle' | 'module'
   let by = $state<By>((localStorage.getItem('group-by') as By) || 'state')
   type Row = { kind: 'group'; id: string; name: string; count: number; state?: State } | { kind: 'issue'; id: string; issue: Issue }
 
@@ -20,12 +20,17 @@
         ? data.detail!.states
         : by === 'priority'
           ? (Object.keys(priorityNames) as Priority[]).map((id) => ({ id, name: t(priorityNames[id]) }))
-          : [...data.detail!.people.map((p) => ({ id: p.user_id, name: p.name })), { id: '', name: t('Belum ditugaskan') }]
+          : by === 'cycle'
+            ? [...data.detail!.cycles, { id: '', name: t('Tanpa sprint') }]
+            : by === 'module'
+              ? [...data.detail!.modules, { id: '', name: t('Tanpa modul') }]
+              : [...data.detail!.people.map((p) => ({ id: p.user_id, name: p.name })), { id: '', name: t('Belum ditugaskan') }]
     const known = new Set(groups.map((g) => g.id))
     const held = new Map<string, Issue[]>()
     for (const i of issues) {
-      let keys = by === 'state' ? [i.state_id] : by === 'priority' ? [i.priority] : i.assignees.filter((a) => known.has(a))
-      if (!keys.length) keys = ['']
+      const all = by === 'state' ? [i.state_id] : by === 'priority' ? [i.priority] : by === 'cycle' ? [i.cycle_id ?? ''] : by === 'module' ? [i.module_id ?? ''] : i.assignees
+      const keys = all.filter((k) => known.has(k))
+      if (!keys.length) keys.push('')
       for (const k of keys) held.get(k)?.push(i) ?? held.set(k, [i])
     }
     const out: Row[] = []
@@ -57,6 +62,8 @@
     <option value="state">Status</option>
     <option value="priority">{t('Prioritas')}</option>
     <option value="assignee">{t('Penanggung jawab')}</option>
+    <option value="cycle">Sprint</option>
+    <option value="module">{t('Modul')}</option>
   </NativeSelect>
 </label>
 

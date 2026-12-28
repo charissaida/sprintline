@@ -202,10 +202,9 @@ export function showDate(d: string) {
 
 export const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase()
 
-export function today() {
-  const d = new Date()
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
+/** Tanggal menurut zona waktu perangkat. */
+export const dayOf = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+export const today = () => dayOf(new Date())
 
 /** Mengganti isi kolom beserta nilai yang dipegang komponen Input. */
 export function setField(el: HTMLInputElement, value: string) {

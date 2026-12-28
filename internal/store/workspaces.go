@@ -200,6 +200,13 @@ func (s *Store) SetMember(ctx context.Context, actorID, workspaceID, targetID, r
 			if _, err := c.exec(ctx, "DELETE FROM issue_assignees WHERE user_id = ? AND issue_id IN (SELECT i.id FROM issues i JOIN projects p ON p.id = i.project_id WHERE p.workspace_id = ?)", targetID, workspaceID); err != nil {
 				return err
 			}
+			const inside = " AND project_id IN (SELECT id FROM projects WHERE workspace_id = ?)"
+			if _, err := c.exec(ctx, "UPDATE modules SET lead_id = NULL WHERE lead_id = ?"+inside, targetID, workspaceID); err != nil {
+				return err
+			}
+			if _, err := c.exec(ctx, "DELETE FROM module_members WHERE user_id = ? AND module_id IN (SELECT m.id FROM modules m JOIN projects p ON p.id = m.project_id WHERE p.workspace_id = ?)", targetID, workspaceID); err != nil {
+				return err
+			}
 			_, err = c.exec(ctx, "DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", workspaceID, targetID)
 		} else {
 			_, err = c.exec(ctx, "UPDATE workspace_members SET role = ? WHERE workspace_id = ? AND user_id = ?", role, workspaceID, targetID)

@@ -79,6 +79,11 @@ var messagesEN = map[string]string{
 	"Satu proyek maksimal memiliki 30 status.":                           "A project can have at most 30 statuses.",
 	"Proyek harus memiliki minimal satu status.":                         "A project must have at least one status.",
 	"Satu proyek maksimal memiliki 200 label.":                           "A project can have at most 200 labels.",
+	"Tanggal selesai tidak boleh sebelum tanggal mulai.":                 "The end date cannot be before the start date.",
+	"Sprint maksimal berlangsung 1 tahun.":                               "A sprint can last at most 1 year.",
+	"Satu proyek maksimal memiliki 200 sprint.":                          "A project can have at most 200 sprints.",
+	"Satu proyek maksimal memiliki 200 modul.":                           "A project can have at most 200 modules.",
+	"Penanggung jawab dan anggota modul harus memiliki akses ke proyek.": "The lead and members of a module must have access to the project.",
 	"Label dengan nama itu sudah ada.":                                   "A label with that name already exists.",
 	"Alamat itu sudah dipakai.":                                          "That address is already taken.",
 }

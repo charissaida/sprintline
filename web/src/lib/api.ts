@@ -20,7 +20,9 @@ export type Group = 'backlog' | 'unstarted' | 'started' | 'completed' | 'cancell
 export type State = { id: string; name: string; color: string; group: Group; sequence: number }
 export type Label = { id: string; name: string; color: string }
 export type Person = { user_id: string; name: string; role: Role; explicit: boolean }
-export type ProjectDetail = { project: Project; states: State[]; labels: Label[]; people: Person[] }
+export type Cycle = { id: string; name: string; start_date: string; end_date: string }
+export type Module = { id: string; name: string; lead_id: string | null; target_date: string | null; members: string[] }
+export type ProjectDetail = { project: Project; states: State[]; labels: Label[]; people: Person[]; cycles: Cycle[]; modules: Module[] }
 export type Priority = 'urgent' | 'high' | 'medium' | 'low' | 'none'
 export type Issue = {
   id: string
@@ -33,6 +35,9 @@ export type Issue = {
   parent_id: string | null
   start_date: string | null
   due_date: string | null
+  cycle_id: string | null
+  module_id: string | null
+  completed_at: number | null
   assignees: string[]
   labels: string[]
   version: number

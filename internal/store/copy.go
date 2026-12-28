@@ -10,7 +10,7 @@ import (
 // memastikan setiap tabel baru ikut didaftarkan di sini.
 var copyTables = []string{
 	"users", "sessions", "auth_tokens", "workspaces", "workspace_members", "invitations",
-	"projects", "project_members", "states", "labels", "issues", "issue_assignees", "issue_labels",
+	"projects", "project_members", "states", "labels", "cycles", "modules", "module_members", "issues", "issue_assignees", "issue_labels",
 	"issue_comments", "issue_activities", "attachments", "jobs",
 }
 

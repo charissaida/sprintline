@@ -1,11 +1,12 @@
 <script lang="ts">
+  import type { Issue } from '../lib/api'
   import type { ProjectData } from '../lib/project.svelte'
   import { t } from '../lib/i18n.svelte'
-  let { data }: { data: ProjectData } = $props()
+  let { data, issues }: { data: ProjectData; issues?: Issue[] } = $props()
   const count = $derived.by(() => {
     const groups = new Map(data.detail?.states.map((s) => [s.id, s.group]))
     const n = { done: 0, active: 0, total: 0 }
-    for (const i of data.issues.values()) {
+    for (const i of issues ?? data.issues.values()) {
       const g = groups.get(i.state_id)
       if (!g || g === 'cancelled') continue // yang dibatalkan bukan bagian dari pekerjaan
       n.total++

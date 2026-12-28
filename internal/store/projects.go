@@ -57,6 +57,8 @@ type ProjectDetail struct {
 	States  []State  `json:"states"`
 	Labels  []Label  `json:"labels"`
 	People  []Person `json:"people"`
+	Cycles  []Cycle  `json:"cycles"`
+	Modules []Module `json:"modules"`
 }
 
 func rank(role string) int {
@@ -134,7 +136,13 @@ func (s *Store) ProjectDetail(ctx context.Context, userID, id string) (d Project
 	if d.Labels, err = collect(rows, err, func(r *sql.Rows, v *Label) error { return r.Scan(&v.ID, &v.Name, &v.Color) }); err != nil {
 		return d, err
 	}
-	d.People, err = people(ctx, s.conn, d.Project)
+	if d.People, err = people(ctx, s.conn, d.Project); err != nil {
+		return d, err
+	}
+	if d.Cycles, err = cycles(ctx, s.conn, id); err != nil {
+		return d, err
+	}
+	d.Modules, err = modules(ctx, s.conn, id)
 	return d, err
 }
 
@@ -158,6 +166,27 @@ func people(ctx context.Context, c conn, p Project) ([]Person, error) {
 		}
 	}
 	return out, err
+}
+
+// haveAccess menolak dengan message jika salah satu orang tidak dapat membuka proyek.
+func haveAccess(ctx context.Context, c conn, p Project, ids []string, message InvalidError) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	all, err := people(ctx, c, p)
+	if err != nil {
+		return err
+	}
+	allowed := map[string]bool{}
+	for _, person := range all {
+		allowed[person.UserID] = true
+	}
+	for _, id := range ids {
+		if !allowed[id] {
+			return message
+		}
+	}
+	return nil
 }
 
 // inProject menjalankan perubahan dengan baris proyek terkunci. Semua perubahan pada
@@ -348,7 +377,17 @@ func (s *Store) CreateState(ctx context.Context, userID, projectID string, v Sta
 
 func (s *Store) UpdateState(ctx context.Context, userID, projectID string, v State) error {
 	return s.inProject(ctx, userID, projectID, RoleAdmin, func(c conn, _ Project) error {
-		return affected(c.exec(ctx, "UPDATE states SET name = ?, color = ?, group_type = ? WHERE id = ? AND project_id = ?", v.Name, v.Color, v.Group, v.ID, projectID))
+		var group string
+		if err := c.row(ctx, "SELECT group_type FROM states WHERE id = ? AND project_id = ?", v.ID, projectID).Scan(&group); err != nil {
+			return notFound(err)
+		}
+		if _, err := c.exec(ctx, "UPDATE states SET name = ?, color = ?, group_type = ? WHERE id = ?", v.Name, v.Color, v.Group, v.ID); err != nil || group == v.Group {
+			return err
+		}
+		if _, err := c.exec(ctx, "UPDATE issues SET version = version + 1 WHERE state_id = ?", v.ID); err != nil {
+			return err
+		}
+		return stampDone(ctx, c, "state_id = ?", v.ID)
 	})
 }
 

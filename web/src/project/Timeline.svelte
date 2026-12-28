@@ -52,6 +52,10 @@
         return now ? t('{0} mengubah poin menjadi {1}', who, now) : t('{0} menghapus poin', who)
       case 'parent':
         return now ? t('{0} memilih {1} sebagai tugas induk', who, code(now)) : t('{0} melepas tugas induk {1}', who, code(old))
+      case 'cycle':
+        return now ? t('{0} memasukkan tugas ke {1}', who, now) : t('{0} mengeluarkan tugas dari {1}', who, old)
+      case 'module':
+        return now ? t('{0} memasukkan tugas ke modul {1}', who, now) : t('{0} mengeluarkan tugas dari modul {1}', who, old)
       case 'attachment':
         return now ? t('{0} melampirkan {1}', who, now) : t('{0} menghapus lampiran {1}', who, old)
     }

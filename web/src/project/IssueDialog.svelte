@@ -12,6 +12,7 @@
   import { notify } from '../lib/notify'
   import * as Sheet from '$lib/components/ui/sheet'
   import Attachments from './Attachments.svelte'
+  import GroupSelect from './GroupSelect.svelte'
   import Picker from './Picker.svelte'
   import StateSelect from './StateSelect.svelte'
   import Timeline from './Timeline.svelte'
@@ -209,6 +210,8 @@
         <Label>{t('Tenggat')}<Input type="date" min={issue.start_date} disabled={!canEdit} value={issue.due_date ?? ''} onchange={(e) => data.edit(issue.id, { due_date: e.currentTarget.value || null })} /></Label>
         <Label>{t('Poin')}<Input type="number" min="0" max="999" disabled={!canEdit} value={issue.estimate ?? ''} onchange={(e) => e.currentTarget.checkValidity() && data.edit(issue.id, { estimate: e.currentTarget.value === '' ? null : +e.currentTarget.value })} /></Label>
         <Label>{t('Tugas induk')}<Input placeholder={t('Misalnya {0}', project.identifier + '-1')} disabled={!canEdit} value={parent ? `${project.identifier}-${parent.number}` : ''} onchange={(e) => setParent(e.currentTarget)} /></Label>
+        {#if data.detail!.cycles.length}<Label>Sprint<GroupSelect {data} {issue} field="cycle_id" disabled={!canEdit} /></Label>{/if}
+        {#if data.detail!.modules.length}<Label>{t('Modul')}<GroupSelect {data} {issue} field="module_id" disabled={!canEdit} /></Label>{/if}
       </div>
       {#if parent}<p class="text-sm">{t('Bagian dari')} <a class="link" href={`${base}/${parent.number}`}>{parent.title}</a></p>{/if}
 

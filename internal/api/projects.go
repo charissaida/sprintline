@@ -33,6 +33,14 @@ func (s *Server) projectChanged(w http.ResponseWriter, r *http.Request, err erro
 	return noContent(w, err)
 }
 
+// issuesChanged dipakai jika banyak tugas ikut berubah. Pengaturan proyek ikut dimuat ulang.
+func (s *Server) issuesChanged(w http.ResponseWriter, r *http.Request, err error) error {
+	if err == nil {
+		s.hub.publish(r.PathValue("p"), "reload", struct{}{})
+	}
+	return noContent(w, err)
+}
+
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, u store.User) error {
 	list, err := s.store.Projects(r.Context(), u.ID, r.PathValue("ws"))
 	if err != nil {
@@ -152,7 +160,7 @@ func (s *Server) saveState(w http.ResponseWriter, r *http.Request, u store.User)
 	if v.ID == "" {
 		err = s.store.CreateState(r.Context(), u.ID, r.PathValue("p"), v)
 	} else {
-		err = s.store.UpdateState(r.Context(), u.ID, r.PathValue("p"), v)
+		return s.issuesChanged(w, r, s.store.UpdateState(r.Context(), u.ID, r.PathValue("p"), v))
 	}
 	return s.projectChanged(w, r, err)
 }
@@ -225,6 +233,14 @@ func (s *Server) getIssue(w http.ResponseWriter, r *http.Request, u store.User) 
 	return writeJSON(w, http.StatusOK, d)
 }
 
+func date(v string) (time.Time, error) {
+	t, err := time.Parse(time.DateOnly, v)
+	if err != nil || t.Year() < 1970 {
+		return t, bad("Tanggal tidak valid.")
+	}
+	return t, nil
+}
+
 func checkFields(f *store.IssueFields) error {
 	required := func(set bool, missing bool) bool { return set && missing }
 	if required(f.Title.Set, f.Title.Value == nil) || required(f.StateID.Set, f.StateID.Value == nil) ||
@@ -251,8 +267,8 @@ func checkFields(f *store.IssueFields) error {
 	}
 	for _, v := range []*string{f.StartDate.Value, f.DueDate.Value} {
 		if v != nil {
-			if t, err := time.Parse(time.DateOnly, *v); err != nil || t.Year() < 1970 {
-				return bad("Tanggal tidak valid.")
+			if _, err := date(*v); err != nil {
+				return err
 			}
 		}
 	}

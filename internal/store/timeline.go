@@ -156,12 +156,24 @@ func recordChanges(ctx context.Context, c conn, actorID string, a, b IssueDetail
 		n := strconv.Itoa(*v)
 		return &n
 	}
-	parent := func(id *string) *string {
-		if id == nil {
-			return nil
+	reference := func(verb, q string, old, new *string) {
+		x, y := "", ""
+		if old != nil {
+			x = *old
 		}
-		n := name("SELECT CAST(sequence_id AS TEXT) FROM issues WHERE id = ?", *id)
-		return &n
+		if new != nil {
+			y = *new
+		}
+		if x == y {
+			return
+		}
+		if old != nil {
+			x = name(q, x)
+		}
+		if new != nil {
+			y = name(q, y)
+		}
+		add(verb, x, y)
 	}
 	text("title", &a.Title, &b.Title)
 	if a.Description != b.Description {
@@ -177,7 +189,9 @@ func recordChanges(ctx context.Context, c conn, actorID string, a, b IssueDetail
 	text("start_date", a.StartDate, b.StartDate)
 	text("due_date", a.DueDate, b.DueDate)
 	text("estimate", number(a.Estimate), number(b.Estimate))
-	text("parent", parent(a.ParentID), parent(b.ParentID))
+	reference("parent", "SELECT CAST(sequence_id AS TEXT) FROM issues WHERE id = ?", a.ParentID, b.ParentID)
+	reference("cycle", "SELECT name FROM cycles WHERE id = ?", a.CycleID, b.CycleID)
+	reference("module", "SELECT name FROM modules WHERE id = ?", a.ModuleID, b.ModuleID)
 	return failed
 }
 

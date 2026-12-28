@@ -6,9 +6,9 @@ let epoch = 0
 
 function open(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
-    const r = indexedDB.open('sprintline', 2)
+    const r = indexedDB.open('sprintline', 3)
     r.onupgradeneeded = () => {
-      // Versi 1 menyimpan deskripsi sebagai teks biasa, yang tidak boleh dibaca sebagai HTML.
+      // Bentuk data berubah: 2 deskripsi menjadi HTML, 3 proyek memuat sprint dan modul.
       if (r.result.objectStoreNames.contains(STORE)) r.result.deleteObjectStore(STORE)
       r.result.createObjectStore(STORE)
     }

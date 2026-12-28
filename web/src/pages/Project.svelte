@@ -29,13 +29,26 @@
   $effect.pre(() => {
     if (sub in views) localStorage.setItem('view', (last = sub as View))
   })
-  const settings = $derived(sub === 'settings')
+  const pages: Record<string, Key> = { sprints: 'Sprint', modules: 'Modul' }
+  const page = $derived(sub === 'settings' || sub in pages ? sub : '')
   const number = $derived(/^\d+$/.test(sub) ? Number(sub) : 0)
   const canEdit = $derived((data.detail?.project.role ?? 'guest') !== 'guest')
 
   let query = $state('')
   let priority = $state('')
   let assignee = $state('')
+  let cycle = $state('')
+  let module = $state('')
+  // Sprint atau modul yang sedang dipilih bisa saja dihapus orang lain.
+  const inCycle = $derived(cycle === 'none' || data.detail?.cycles.some((c) => c.id === cycle) ? cycle : '')
+  const inModule = $derived(module === 'none' || data.detail?.modules.some((m) => m.id === module) ? module : '')
+
+  function show(only: { cycle?: string; module?: string }) {
+    query = priority = assignee = ''
+    cycle = only.cycle ?? ''
+    module = only.module ?? ''
+    go(base + '/list')
+  }
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase()
     const code = project.identifier.toLowerCase() + '-'
@@ -43,7 +56,9 @@
       (i) =>
         (!q || i.title.toLowerCase().includes(q) || (code + i.number).includes(q)) &&
         (!priority || i.priority === priority) &&
-        (!assignee || (assignee === 'none' ? !i.assignees.length : i.assignees.includes(assignee))),
+        (!assignee || (assignee === 'none' ? !i.assignees.length : i.assignees.includes(assignee))) &&
+        (!inCycle || (i.cycle_id ?? 'none') === inCycle) &&
+        (!inModule || (i.module_id ?? 'none') === inModule),
     )
   })
 
@@ -55,7 +70,9 @@
     e.preventDefault()
     busy = true
     try {
-      await data.create(stateID ? { title, state_id: stateID } : { title })
+      // Tugas baru masuk ke sprint dan modul yang sedang disaring, agar langsung terlihat.
+      const id = (v: string) => (v && v !== 'none' ? v : null)
+      await data.create({ title, cycle_id: id(inCycle), module_id: id(inModule), ...(stateID && { state_id: stateID }) })
       title = ''
     } catch (err) {
       data.error = message(err)
@@ -76,9 +93,12 @@
     </div>
     <nav class="mt-2 -mx-1 flex overflow-x-auto border-b border-border" aria-label={t('Tampilan proyek')}>
       {#each Object.entries(views) as [id, name] (id)}
-        <a class="tab" href={`${base}/${id}`} aria-current={!settings && last === id ? 'page' : undefined}>{t(name)}</a>
+        <a class="tab" href={`${base}/${id}`} aria-current={!page && last === id ? 'page' : undefined}>{t(name)}</a>
       {/each}
-      <a class="tab ml-auto" href={base + '/settings'} aria-current={settings ? 'page' : undefined}>{t('Pengaturan')}</a>
+      {#each Object.entries(pages) as [id, name] (id)}
+        <a class="tab" href={`${base}/${id}`} aria-current={page === id ? 'page' : undefined}>{t(name)}</a>
+      {/each}
+      <a class="tab ml-auto" href={base + '/settings'} aria-current={page === 'settings' ? 'page' : undefined}>{t('Pengaturan')}</a>
     </nav>
   </div>
 
@@ -86,7 +106,11 @@
     <p role="alert" class="p-6">{data.failed} <a class="link" href={'/w/' + workspace.slug}>{t('Lihat proyek lain')}</a></p>
   {:else if !data.loaded || !data.detail}
     <p class="hint p-6" role="status">{t('Memuat…')}</p>
-  {:else if settings}
+  {:else if page === 'sprints'}
+    {#await import('../project/Cycles.svelte') then m}<m.default {data} {canEdit} show={(id) => show({ cycle: id })} />{/await}
+  {:else if page === 'modules'}
+    {#await import('../project/Modules.svelte') then m}<m.default {data} {canEdit} show={(id) => show({ module: id })} />{/await}
+  {:else if page}
     {#await import('../project/Settings.svelte') then m}<m.default {data} slug={workspace.slug} />{/await}
   {:else}
     <div class="flex flex-wrap items-center gap-2 px-4 py-3 md:px-6">
@@ -100,6 +124,20 @@
         <option value="none">{t('Belum ditugaskan')}</option>
         {#each data.detail.people as p (p.user_id)}<option value={p.user_id}>{p.name}</option>{/each}
       </NativeSelect>
+      {#if data.detail.cycles.length}
+        <NativeSelect class="w-auto max-w-36" aria-label={t('Saring sprint')} bind:value={() => inCycle, (v) => (cycle = v)}>
+          <option value="">Sprint</option>
+          <option value="none">{t('Tanpa sprint')}</option>
+          {#each data.detail.cycles as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+        </NativeSelect>
+      {/if}
+      {#if data.detail.modules.length}
+        <NativeSelect class="w-auto max-w-36" aria-label={t('Saring modul')} bind:value={() => inModule, (v) => (module = v)}>
+          <option value="">{t('Modul')}</option>
+          <option value="none">{t('Tanpa modul')}</option>
+          {#each data.detail.modules as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+        </NativeSelect>
+      {/if}
       {#if canEdit && !adding}<Button class="ml-auto" onclick={() => (adding = true)}>{t('Tugas baru')}</Button>{/if}
     </div>
     {#if adding}

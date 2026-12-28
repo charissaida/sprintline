@@ -19,6 +19,9 @@ type Issue struct {
 	ParentID  *string  `json:"parent_id"`
 	StartDate *string  `json:"start_date"`
 	DueDate   *string  `json:"due_date"`
+	CycleID   *string  `json:"cycle_id"`
+	ModuleID  *string  `json:"module_id"`
+	DoneAt    *int64   `json:"completed_at"`
 	Assignees []string `json:"assignees"`
 	Labels    []string `json:"labels"`
 	Version   int      `json:"version"`
@@ -52,19 +55,21 @@ type IssueFields struct {
 	ParentID    Opt[string]   `json:"parent_id"`
 	StartDate   Opt[string]   `json:"start_date"`
 	DueDate     Opt[string]   `json:"due_date"`
+	CycleID     Opt[string]   `json:"cycle_id"`
+	ModuleID    Opt[string]   `json:"module_id"`
 	Assignees   Opt[[]string] `json:"assignees"`
 	Labels      Opt[[]string] `json:"labels"`
 }
 
 const (
 	issueColumns = `i.id, i.sequence_id, i.title, i.state_id, i.priority, i.estimate_point, i.sort_order, i.parent_id,
-		i.start_date, i.target_date, i.version, i.created_by, i.created_at, i.updated_at`
+		i.start_date, i.target_date, i.cycle_id, i.module_id, i.completed_at, i.version, i.created_by, i.created_at, i.updated_at`
 	sortGap = 1024.0
 )
 
 func (v *Issue) fields() []any {
 	return []any{&v.ID, &v.Number, &v.Title, &v.StateID, &v.Priority, &v.Estimate, &v.SortOrder, &v.ParentID,
-		&v.StartDate, &v.DueDate, &v.Version, &v.CreatedBy, &v.CreatedAt, &v.UpdatedAt}
+		&v.StartDate, &v.DueDate, &v.CycleID, &v.ModuleID, &v.DoneAt, &v.Version, &v.CreatedBy, &v.CreatedAt, &v.UpdatedAt}
 }
 
 // Issues mengembalikan satu halaman, diurutkan menurut nomor. after adalah nomor terakhir halaman sebelumnya.
@@ -153,6 +158,16 @@ func (f *IssueFields) check(ctx context.Context, c conn, p Project, issueID stri
 			return err
 		}
 	}
+	if v := f.CycleID.Value; v != nil {
+		if err := exists("SELECT 1 FROM cycles WHERE id = ? AND project_id = ?", *v, p.ID); err != nil {
+			return err
+		}
+	}
+	if v := f.ModuleID.Value; v != nil {
+		if err := exists("SELECT 1 FROM modules WHERE id = ? AND project_id = ?", *v, p.ID); err != nil {
+			return err
+		}
+	}
 	if v := f.Labels.Value; v != nil {
 		*v = unique(*v)
 		for _, id := range *v {
@@ -161,20 +176,10 @@ func (f *IssueFields) check(ctx context.Context, c conn, p Project, issueID stri
 			}
 		}
 	}
-	if v := f.Assignees.Value; v != nil && len(*v) > 0 {
+	if v := f.Assignees.Value; v != nil {
 		*v = unique(*v)
-		all, err := people(ctx, c, p)
-		if err != nil {
+		if err := haveAccess(ctx, c, p, *v, InvalidError("Penanggung jawab harus memiliki akses ke proyek.")); err != nil {
 			return err
-		}
-		allowed := map[string]bool{}
-		for _, person := range all {
-			allowed[person.UserID] = true
-		}
-		for _, id := range *v {
-			if !allowed[id] {
-				return InvalidError("Penanggung jawab harus memiliki akses ke proyek.")
-			}
 		}
 	}
 	if v := f.ParentID.Value; v != nil {
@@ -260,9 +265,12 @@ func (s *Store) CreateIssue(ctx context.Context, userID, projectID, id string, f
 		}
 		t := now()
 		if _, err := c.exec(ctx, `INSERT INTO issues (id, project_id, sequence_id, title, description, state_id, priority, estimate_point, sort_order,
-			parent_id, start_date, target_date, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			parent_id, start_date, target_date, cycle_id, module_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			id, projectID, next-1, *f.Title.Value, description, *f.StateID.Value, priority, f.Estimate.Value, order,
-			f.ParentID.Value, f.StartDate.Value, f.DueDate.Value, userID, t, t); err != nil {
+			f.ParentID.Value, f.StartDate.Value, f.DueDate.Value, f.CycleID.Value, f.ModuleID.Value, userID, t, t); err != nil {
+			return err
+		}
+		if err := stampDone(ctx, c, "id = ?", id); err != nil {
 			return err
 		}
 		if err := f.saveLinks(ctx, c, id); err != nil {
@@ -328,6 +336,12 @@ func (s *Store) UpdateIssue(ctx context.Context, userID, projectID, id string, v
 		if f.DueDate.Set {
 			add("target_date", f.DueDate.Value)
 		}
+		if f.CycleID.Set {
+			add("cycle_id", f.CycleID.Value)
+		}
+		if f.ModuleID.Set {
+			add("module_id", f.ModuleID.Value)
+		}
 		if f.StateID.Set && *f.StateID.Value != cur.StateID {
 			order, err := columnEnd(ctx, c, *f.StateID.Value)
 			if err != nil {
@@ -337,6 +351,9 @@ func (s *Store) UpdateIssue(ctx context.Context, userID, projectID, id string, v
 			add("sort_order", order)
 		}
 		if _, err := c.exec(ctx, "UPDATE issues SET "+strings.Join(set, ", ")+" WHERE id = ?", append(args, id)...); err != nil {
+			return err
+		}
+		if err := stampDone(ctx, c, "id = ?", id); err != nil {
 			return err
 		}
 		if err := f.saveLinks(ctx, c, id); err != nil {
@@ -385,6 +402,9 @@ func (s *Store) MoveIssue(ctx context.Context, userID, projectID, id, stateID, b
 			}
 		}
 		if _, err := c.exec(ctx, "UPDATE issues SET state_id = ?, sort_order = ?, version = version + 1, updated_at = ? WHERE id = ?", stateID, order, now(), id); err != nil {
+			return err
+		}
+		if err := stampDone(ctx, c, "id = ?", id); err != nil {
 			return err
 		}
 		for _, one := range ids {
