@@ -63,3 +63,7 @@ Jalankan di belakang reverse proxy HTTPS dengan `BASE_URL=https://...`, SMTP yan
 | `internal/jobs` | Email latar belakang |
 | `migrations` | Skema per database |
 | `web` | Frontend dan PWA |
+
+## Lisensi
+
+[MIT](LICENSE)
