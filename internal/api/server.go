@@ -29,12 +29,13 @@ const (
 )
 
 type Server struct {
-	cfg   config.Config
-	store *store.Store
-	wake  func()
-	limit *limiter
-	hub   *hub
-	files storage.Disk
+	cfg     config.Config
+	store   *store.Store
+	wake    func()
+	limit   *limiter
+	hub     *hub
+	files   storage.Disk
+	pushKey string
 	http.Handler
 }
 
@@ -56,8 +57,8 @@ func bad(msg string) error { return apiError{http.StatusBadRequest, msg} }
 
 var errLimited = apiError{http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi beberapa menit lagi."}
 
-func New(cfg config.Config, st *store.Store, wake func(), files fs.FS) *Server {
-	s := &Server{cfg: cfg, store: st, wake: wake, limit: &limiter{hits: map[string]*window{}}, hub: newHub(), files: storage.New(cfg.FilesDir())}
+func New(cfg config.Config, st *store.Store, wake func(), pushKey string, files fs.FS) *Server {
+	s := &Server{cfg: cfg, store: st, wake: wake, limit: &limiter{hits: map[string]*window{}}, hub: newHub(), files: storage.New(cfg.FilesDir()), pushKey: pushKey}
 	api := http.NewServeMux()
 	open := func(p string, h handler) { api.Handle(p, s.wrap(h)) }
 	// Semua rute lain memakai private, sehingga login tidak bisa terlupa diperiksa.
@@ -72,6 +73,12 @@ func New(cfg config.Config, st *store.Store, wake func(), files fs.FS) *Server {
 	open("POST /api/invitations/preview", s.previewInvitation)
 	private("POST /api/invitations/accept", s.acceptInvitation)
 	private("GET /api/me", s.me)
+	private("PATCH /api/me", s.updateMe)
+	private("GET /api/notifications", s.notifications)
+	private("GET /api/notifications/unread", s.unread)
+	private("POST /api/notifications/read", s.readNotifications)
+	private("PUT /api/push", s.subscribe)
+	private("DELETE /api/push", s.unsubscribe)
 	private("POST /api/workspaces", s.createWorkspace)
 	private("GET /api/workspaces/{ws}", s.getWorkspace)
 	private("PATCH /api/workspaces/{ws}", s.updateWorkspace)

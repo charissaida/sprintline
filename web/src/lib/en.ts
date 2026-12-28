@@ -48,6 +48,28 @@ export default {
   'Perangkat': 'Device',
   'Tema: {0}': 'Theme: {0}',
 
+  // Notifikasi
+  'Notifikasi': 'Notifications',
+  'Notifikasi, {0} belum dibaca': 'Notifications, {0} unread',
+  'belum dibaca': 'unread',
+  'Tandai semua dibaca': 'Mark all as read',
+  '{0} menyebut Anda di {1}': '{0} mentioned you in {1}',
+  '{0} menugaskan {1} kepada Anda': '{0} assigned {1} to you',
+  '{0} berkomentar di {1}': '{0} commented on {1}',
+  'Hanya 100 notifikasi terbaru yang ditampilkan.': 'Only the 100 newest notifications are shown.',
+  'Belum ada notifikasi. Anda diberi tahu saat ditugaskan, disebut dengan @nama, atau ada komentar baru di tugas yang Anda ikuti.': 'No notifications yet. You are notified when you are assigned, mentioned with @name, or when a task you follow gets a new comment.',
+  'Halaman tidak dapat dimuat. Periksa koneksi Anda.': 'The page could not be loaded. Check your connection.',
+  'Notifikasi lewat email': 'Email notifications',
+  'Dikirim jika belum Anda baca dalam 5 menit.': 'Sent if you have not read them within 5 minutes.',
+  'Notifikasi push': 'Push notifications',
+  'Hanya untuk perangkat ini, juga saat aplikasi ditutup.': 'Only for this device, also when the app is closed.',
+  'Diblokir di browser ini. Izinkan notifikasi untuk situs ini di pengaturan browser.': 'Blocked in this browser. Allow notifications for this site in the browser settings.',
+  'Di iPhone dan iPad, tambahkan Sprintline ke Layar Utama lebih dulu.': 'On iPhone and iPad, add Sprintline to the Home Screen first.',
+  'Browser ini tidak mendukung notifikasi push.': 'This browser does not support push notifications.',
+  'Notifikasi push tidak dapat dinyalakan. Periksa koneksi Anda, lalu coba lagi.': 'Push notifications could not be turned on. Check your connection, then try again.',
+  'Sebut seseorang': 'Mention someone',
+  'Ketik @ untuk menyebut seseorang.': 'Type @ to mention someone.',
+
   // Masuk dan pendaftaran
   'Masuk': 'Sign in',
   'Masuk ke Sprintline': 'Sign in to Sprintline',

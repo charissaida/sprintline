@@ -308,6 +308,7 @@ func (s *Server) createIssue(w http.ResponseWriter, r *http.Request, u store.Use
 		return err
 	}
 	s.hub.publish(r.PathValue("p"), "issue", d.Issue)
+	s.hub.notify(d.Notified)
 	return writeJSON(w, http.StatusCreated, d)
 }
 
@@ -327,6 +328,7 @@ func (s *Server) updateIssue(w http.ResponseWriter, r *http.Request, u store.Use
 		return err
 	}
 	s.hub.publish(r.PathValue("p"), "issue", d.Issue)
+	s.hub.notify(d.Notified)
 	return writeJSON(w, http.StatusOK, d)
 }
 

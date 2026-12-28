@@ -59,6 +59,7 @@ var messagesEN = map[string]string{
 	"Ukuran berkas maksimal 10 MB.":                                      "Files can be at most 10 MB.",
 	"Satu tugas maksimal memiliki 500 komentar.":                         "A task can have at most 500 comments.",
 	"Satu tugas maksimal memiliki 50 lampiran.":                          "A task can have at most 50 attachments.",
+	"Browser ini tidak mendukung notifikasi push.":                       "This browser does not support push notifications.",
 	"Prioritas tidak dikenal.":                                           "Unknown priority.",
 	"Estimasi harus 0-999.":                                              "Points must be 0-999.",
 	"Tanggal tidak valid.":                                               "The date is not valid.",

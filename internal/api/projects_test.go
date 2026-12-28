@@ -438,7 +438,7 @@ func TestCopyDatabase(t *testing.T) {
 
 // Kedua berkas migrasi harus menghasilkan kolom yang sama.
 func TestMigrationsMatch(t *testing.T) {
-	for _, name := range []string{"00001_init.sql", "00002_projects.sql", "00003_timeline.sql"} {
+	for _, name := range []string{"00001_init.sql", "00002_projects.sql", "00003_timeline.sql", "00004_cycles.sql", "00005_notifications.sql"} {
 		a, err := os.ReadFile("../../migrations/sqlite/" + name)
 		if err != nil {
 			t.Fatal(err)

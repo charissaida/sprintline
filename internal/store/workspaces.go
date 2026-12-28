@@ -241,7 +241,7 @@ func (s *Store) CreateInvitation(ctx context.Context, actorID string, inv Invita
 			return err
 		}
 		if inv.Email != "" {
-			return enqueue(ctx, c, JobEmail, EmailJob{Kind: "invite", Email: inv.Email, InvitationID: inv.ID, English: english})
+			return enqueue(ctx, c, JobEmail, EmailJob{Kind: "invite", Email: inv.Email, InvitationID: inv.ID, English: english}, 0)
 		}
 		return nil
 	})

@@ -15,6 +15,7 @@ var htmlPolicy = func() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements("p", "br", "strong", "em", "s", "u", "code", "pre", "blockquote", "ul", "ol", "li", "h3", "hr")
 	p.AllowAttrs("start").Matching(regexp.MustCompile(`^\d{1,6}$`)).OnElements("ol")
+	p.AllowAttrs("data-mention").Matching(regexp.MustCompile(`^[0-9a-f-]{36}$`)).OnElements("span")
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto")
 	p.RequireParseableURLs(true)

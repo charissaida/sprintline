@@ -109,6 +109,7 @@
   {#if data}
     <h1 class="mt-4 break-words">{t('Pengaturan {0}', data.workspace.name)}</h1>
     <div class="mt-6 border-t-2 border-foreground pt-4"><LangSetting /></div>
+    {#await import('../lib/NotifySetting.svelte') then m}<div class="mt-3"><m.default /></div>{/await}
 
     {#if admin}
       <Card.Root class="mt-6"><Card.Content><form onsubmit={rename} class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

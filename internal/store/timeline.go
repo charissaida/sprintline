@@ -9,13 +9,14 @@ import (
 )
 
 type Comment struct {
-	ID        string  `json:"id"`
-	AuthorID  *string `json:"author_id"`
-	Author    string  `json:"author"`
-	Body      string  `json:"body"`
-	Version   int     `json:"version"`
-	CreatedAt int64   `json:"created_at"`
-	UpdatedAt int64   `json:"updated_at"`
+	ID        string   `json:"id"`
+	AuthorID  *string  `json:"author_id"`
+	Author    string   `json:"author"`
+	Body      string   `json:"body"`
+	Version   int      `json:"version"`
+	CreatedAt int64    `json:"created_at"`
+	UpdatedAt int64    `json:"updated_at"`
+	Notified  []string `json:"-"`
 }
 
 type Activity struct {
@@ -207,7 +208,7 @@ func countFor(ctx context.Context, c conn, q, issueID string) (n int, err error)
 
 // CreateComment terbuka untuk semua yang dapat melihat proyek, termasuk tamu.
 func (s *Store) CreateComment(ctx context.Context, userID, projectID, issueID, id, body string) (out Comment, err error) {
-	err = s.inIssue(ctx, userID, projectID, issueID, RoleGuest, func(c conn, _ Project) error {
+	err = s.inIssue(ctx, userID, projectID, issueID, RoleGuest, func(c conn, p Project) error {
 		if out, err = commentByID(ctx, c, issueID, id); err == nil {
 			if out.AuthorID == nil || *out.AuthorID != userID {
 				return ErrConflict
@@ -228,7 +229,17 @@ func (s *Store) CreateComment(ctx context.Context, userID, projectID, issueID, i
 			id, issueID, userID, body, t, t); err != nil {
 			return err
 		}
-		out, err = commentByID(ctx, c, issueID, id)
+		if out, err = commentByID(ctx, c, issueID, id); err != nil {
+			return err
+		}
+		follow, err := followers(ctx, c, issueID)
+		if err != nil {
+			return err
+		}
+		var note notice
+		note.add(NoteMention, mentions(body))
+		note.add(NoteComment, follow)
+		out.Notified, err = note.send(ctx, c, p, userID, issueID, id)
 		return err
 	})
 	if isUnique(err) { // ID dipakai komentar di tugas lain
@@ -241,7 +252,7 @@ func (s *Store) CreateComment(ctx context.Context, userID, projectID, issueID, i
 }
 
 func (s *Store) UpdateComment(ctx context.Context, userID, projectID, issueID, id string, version int, body string) (out Comment, err error) {
-	err = s.inIssue(ctx, userID, projectID, issueID, RoleGuest, func(c conn, _ Project) error {
+	err = s.inIssue(ctx, userID, projectID, issueID, RoleGuest, func(c conn, p Project) error {
 		cur, err := commentByID(ctx, c, issueID, id)
 		if err != nil {
 			return err
@@ -255,7 +266,12 @@ func (s *Store) UpdateComment(ctx context.Context, userID, projectID, issueID, i
 		if _, err := c.exec(ctx, "UPDATE issue_comments SET body_html = ?, version = version + 1, updated_at = ? WHERE id = ?", body, now(), id); err != nil {
 			return err
 		}
-		out, err = commentByID(ctx, c, issueID, id)
+		if out, err = commentByID(ctx, c, issueID, id); err != nil {
+			return err
+		}
+		var note notice
+		note.add(NoteMention, added(mentions(cur.Body), mentions(body)))
+		out.Notified, err = note.send(ctx, c, p, userID, issueID, id)
 		return err
 	})
 	return out, err
@@ -359,7 +375,7 @@ func dropFiles(ctx context.Context, c conn, where string, args ...any) error {
 	keys, err := collect(rows, err, func(r *sql.Rows, v *string) error { return r.Scan(v) })
 	for _, k := range keys {
 		if err == nil {
-			err = enqueue(ctx, c, JobDeleteFile, k)
+			err = enqueue(ctx, c, JobDeleteFile, k, 0)
 		}
 	}
 	return err

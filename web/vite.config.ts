@@ -22,6 +22,7 @@ export default defineConfig({
       workbox: {
         // Hanya berkas aplikasi. Respons API sengaja tidak pernah disimpan.
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        importScripts: ['/push.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },

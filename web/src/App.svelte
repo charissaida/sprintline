@@ -13,6 +13,7 @@
   import WorkspaceSettings from './pages/WorkspaceSettings.svelte'
   import { notify } from './lib/notify'
   import { net } from './lib/offline.svelte'
+  import { checkInbox } from './lib/inbox.svelte'
   import LangSetting from './lib/LangSetting.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import { t } from './lib/i18n.svelte'
@@ -20,6 +21,10 @@
   let updateReady = $state(false)
   const update = registerSW({ onNeedRefresh: () => (updateReady = true) })
   refresh()
+
+  $effect(() => {
+    if (session.user) checkInbox()
+  })
 
   // /w/{ruang}, /w/{ruang}/settings, /w/{ruang}/{KODE}/{tampilan atau nomor}
   const parts = $derived(route.path.startsWith('/w/') ? route.path.slice(3).split('/') : undefined)
@@ -75,7 +80,13 @@
   <main class="w-full max-w-5xl px-4 py-6 md:px-10 md:py-10">
     <h1>{t('Pengaturan')}</h1>
     <div class="mt-6 border-t-2 border-foreground pt-4"><LangSetting /></div>
+    {#await import('./lib/NotifySetting.svelte') then m}<div class="mt-3"><m.default /></div>{/await}
   </main>
+{:else if route.path === '/notifications'}
+  {#await import('./pages/Notifications.svelte')}
+    <p class="hint p-8 text-center" role="status">{t('Memuat…')}</p>
+  {:then m}<m.default />
+  {:catch}<p role="alert" class="p-8 text-center">{t('Halaman tidak dapat dimuat. Periksa koneksi Anda.')}</p>{/await}
 {:else if ws && code === 'settings'}
   {#key ws.id}<WorkspaceSettings id={ws.id} />{/key}
 {:else if ws && project}

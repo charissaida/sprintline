@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -45,6 +46,7 @@ type env struct {
 	store  *store.Store
 	raw    *sql.DB
 	mail   *fakeMailer
+	push   *fakePush
 	worker *jobs.Worker
 	files  string
 }
@@ -103,12 +105,12 @@ func newEnv(t *testing.T, driver, dsn string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &fakeMailer{}
+	m, p := &fakeMailer{}, &fakePush{}
 	cfg := config.Config{DataDir: t.TempDir(), BaseURL: "https://sprintline.test", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}}
-	w := jobs.New(st, m, cfg.BaseURL, storage.New(cfg.FilesDir()))
+	w := jobs.New(st, m, cfg.BaseURL, storage.New(cfg.FilesDir()), p)
 	files := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>x</title>")}}
-	e := &env{t: t, store: st, raw: raw, mail: m, worker: w, files: cfg.FilesDir()}
-	e.srv = httptest.NewServer(New(cfg, st, func() {}, files))
+	e := &env{t: t, store: st, raw: raw, mail: m, push: p, worker: w, files: cfg.FilesDir()}
+	e.srv = httptest.NewServer(New(cfg, st, func() {}, "kunci", files))
 	t.Cleanup(func() { e.srv.Close(); raw.Close(); st.Close() })
 	return e
 }
@@ -179,11 +181,12 @@ func (e *env) want(r response, status int) response {
 func (e *env) drain() {
 	e.t.Helper()
 	for {
-		ok, err := e.worker.RunOne(context.Background())
-		if err != nil {
+		ok, err := e.worker.RunOne(context.Background(), false)
+		pushed, err2 := e.worker.RunOne(context.Background(), true)
+		if err := errors.Join(err, err2); err != nil {
 			e.t.Fatal(err)
 		}
-		if !ok {
+		if !ok && !pushed {
 			return
 		}
 	}

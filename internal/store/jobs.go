@@ -32,27 +32,32 @@ type EmailJob struct {
 }
 
 func (s *Store) EnqueueEmail(ctx context.Context, j EmailJob) error {
-	return enqueue(ctx, s.conn, JobEmail, j)
+	return enqueue(ctx, s.conn, JobEmail, j, 0)
 }
 
-func enqueue(ctx context.Context, c conn, typ string, payload any) error {
+func enqueue(ctx context.Context, c conn, typ string, payload any, after time.Duration) error {
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	_, err = c.exec(ctx, "INSERT INTO jobs (id, type, payload_json, run_at) VALUES (?, ?, ?, ?)", NewID(), typ, string(b), now())
+	_, err = c.exec(ctx, "INSERT INTO jobs (id, type, payload_json, run_at) VALUES (?, ?, ?, ?)", NewID(), typ, string(b), now()+after.Milliseconds())
 	return err
 }
 
 // ClaimJob mengambil satu job. Job milik proses yang mati diambil lagi setelah JobLease,
-// sehingga handler harus aman dijalankan lebih dari sekali.
-func (s *Store) ClaimJob(ctx context.Context) (Job, error) {
+// sehingga handler harus aman dijalankan lebih dari sekali. Push diambil terpisah, karena
+// layanan push yang lambat tidak boleh menahan email masuk.
+func (s *Store) ClaimJob(ctx context.Context, push bool) (Job, error) {
+	kind := "type <> 'push'"
+	if push {
+		kind = "type = 'push'"
+	}
 	for {
 		var j Job
 		t := now()
 		stale := t - JobLease.Milliseconds()
 		err := s.row(ctx, `SELECT id, type, payload_json, attempts FROM jobs
-			WHERE finished_at IS NULL AND run_at <= ? AND (locked_at IS NULL OR locked_at < ?) ORDER BY run_at, id LIMIT 1`, t, stale).
+			WHERE `+kind+` AND finished_at IS NULL AND run_at <= ? AND (locked_at IS NULL OR locked_at < ?) ORDER BY run_at, id LIMIT 1`, t, stale).
 			Scan(&j.ID, &j.Type, &j.Payload, &j.Attempts)
 		if err != nil {
 			return j, notFound(err)
@@ -94,5 +99,6 @@ func (s *Store) Purge(ctx context.Context) error {
 	_, e1 := s.exec(ctx, "DELETE FROM sessions WHERE expires_at < ?", t)
 	_, e2 := s.exec(ctx, "DELETE FROM auth_tokens WHERE expires_at < ?", t-day)
 	_, e3 := s.exec(ctx, "DELETE FROM jobs WHERE finished_at < ?", t-7*day)
-	return errors.Join(e1, e2, e3)
+	_, e4 := s.exec(ctx, "DELETE FROM notifications WHERE created_at < ?", t-90*day)
+	return errors.Join(e1, e2, e3, e4)
 }

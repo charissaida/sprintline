@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Workspace } from './api'
+  import { inbox } from './inbox.svelte'
   import { projects, route, session } from './state.svelte'
   import ThemeMenu from './ThemeMenu.svelte'
   import { t } from './i18n.svelte'
@@ -10,6 +11,9 @@
   const list = $derived(ws && projects.byWorkspace[ws.id])
   const settingsName = $derived(ws ? t('Anggota dan pengaturan') : t('Pengaturan'))
   const settingsLink = $derived(ws ? `/w/${ws.slug}/settings` : '/settings')
+
+  const count = $derived(inbox.unread > 99 ? '99+' : String(inbox.unread))
+  const inboxName = $derived(inbox.unread ? t('Notifikasi, {0} belum dibaca', inbox.unread) : t('Notifikasi'))
 
   function resize() {
     small = !small
@@ -22,11 +26,17 @@
   })
 </script>
 
+{#snippet badge(place: string)}
+  {#if inbox.unread}<span class={['min-w-5 rounded-full bg-mark px-1.5 text-center text-xs leading-5 font-bold text-primary-foreground tabular-nums', place]} aria-hidden="true">{count}</span>{/if}
+{/snippet}
+
 <!-- Ikon memakai bentuk batang yang sama dengan logo. -->
-{#snippet icon(name: 'menu' | 'settings' | 'out' | 'fold')}
+{#snippet icon(name: 'menu' | 'inbox' | 'settings' | 'out' | 'fold')}
   <svg viewBox="0 0 20 20" class="size-5 shrink-0" fill="currentColor" aria-hidden="true">
     {#if name === 'menu'}
       <rect x="2" y="3" width="11" height="3" rx="1.5" /><rect x="2" y="8.5" width="16" height="3" rx="1.5" /><rect x="2" y="14" width="8" height="3" rx="1.5" />
+    {:else if name === 'inbox'}
+      <path d="M10 1.500a5.500 5.500 0 0 0-5.500 5.500v4L2.500 14v1h15v-1l-2-3V7A5.500 5.500 0 0 0 10 1.500z" /><rect x="7.500" y="16.200" width="5" height="2.300" rx="1.150" />
     {:else if name === 'settings'}
       <rect x="2" y="5" width="16" height="2" rx="1" /><circle cx="13" cy="6" r="3" /><rect x="2" y="13" width="16" height="2" rx="1" /><circle cx="7" cy="14" r="3" />
     {:else if name === 'out'}
@@ -63,6 +73,9 @@
     {/if}
   </nav>
   <div class="shrink-0 border-t border-white/20 p-2">
+    <a href="/notifications" class={['shell-item relative', mini && 'justify-center px-0!']} aria-current={route.path === '/notifications' ? 'page' : undefined} aria-label={inboxName} title={mini ? inboxName : undefined} onclick={() => sheet.close()}>
+      {@render icon('inbox')}{#if !mini}{t('Notifikasi')}{/if}{@render badge(mini ? 'absolute top-1 right-1' : 'ml-auto')}
+    </a>
     <a href={settingsLink} class={['shell-item', mini && 'justify-center px-0!']} aria-current={code === 'settings' || route.path === '/settings' ? 'page' : undefined} aria-label={mini ? settingsName : undefined} title={mini ? settingsName : undefined} onclick={() => sheet.close()}>
       {@render icon('settings')}{#if !mini}{settingsName}{/if}
     </a>
@@ -79,6 +92,7 @@
 
 <header class="shell flex shrink-0 items-center justify-between py-1.5 pr-2 pl-3 md:hidden">
   {@render brand()}
+  <a href="/notifications" class="relative ml-auto grid size-11 place-items-center rounded-lg hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-[#141413]" aria-label={inboxName} aria-current={route.path === '/notifications' ? 'page' : undefined}>{@render icon('inbox')}{@render badge('absolute top-0.5 right-0.5')}</a>
   <button class="grid size-11 place-items-center rounded-lg hover:bg-white/15" aria-label={t('Buka menu')} aria-haspopup="dialog" onclick={() => sheet.showModal()}>{@render icon('menu')}</button>
 </header>
 

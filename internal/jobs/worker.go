@@ -7,22 +7,30 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
+	"sprintline/internal/push"
 	"sprintline/internal/storage"
 	"sprintline/internal/store"
 )
+
+// Pusher dipenuhi oleh push.Sender.
+type Pusher interface {
+	Send(ctx context.Context, v push.Subscription, message []byte) error
+}
 
 type Worker struct {
 	Store   *store.Store
 	Mailer  Mailer
 	BaseURL string
 	Files   storage.Disk
+	Push    Pusher
 	wake    chan struct{}
 }
 
-func New(s *store.Store, m Mailer, baseURL string, files storage.Disk) *Worker {
-	return &Worker{Store: s, Mailer: m, BaseURL: baseURL, Files: files, wake: make(chan struct{}, 1)}
+func New(s *store.Store, m Mailer, baseURL string, files storage.Disk, p Pusher) *Worker {
+	return &Worker{Store: s, Mailer: m, BaseURL: baseURL, Files: files, Push: p, wake: make(chan struct{}, 1)}
 }
 
 // Wake membuat job yang baru masuk langsung dikerjakan.
@@ -33,13 +41,21 @@ func (w *Worker) Wake() {
 	}
 }
 
+// Run berhenti setelah ctx selesai dan pekerjaan yang sedang berjalan tuntas.
 func (w *Worker) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	wg.Go(func() { w.loop(ctx, true, nil) })
+	w.loop(ctx, false, w.wake)
+	wg.Wait()
+}
+
+func (w *Worker) loop(ctx context.Context, push bool, wake chan struct{}) {
 	poll, purge := time.NewTicker(5*time.Second), time.NewTicker(time.Hour)
 	defer poll.Stop()
 	defer purge.Stop()
 	for {
 		for ctx.Err() == nil {
-			if worked, err := w.RunOne(ctx); err != nil {
+			if worked, err := w.RunOne(ctx, push); err != nil {
 				slog.Error("job", "error", err)
 				break
 			} else if !worked {
@@ -50,8 +66,11 @@ func (w *Worker) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-poll.C:
-		case <-w.wake:
+		case <-wake:
 		case <-purge.C:
+			if push {
+				continue
+			}
 			if err := w.Store.Purge(ctx); err != nil {
 				slog.Error("pembersihan data", "error", err)
 			}
@@ -59,8 +78,8 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
-func (w *Worker) RunOne(ctx context.Context) (bool, error) {
-	j, err := w.Store.ClaimJob(ctx)
+func (w *Worker) RunOne(ctx context.Context, push bool) (bool, error) {
+	j, err := w.Store.ClaimJob(ctx, push)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, nil
 	}
@@ -75,6 +94,12 @@ func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 }
 
 func (w *Worker) handle(ctx context.Context, j store.Job) error {
+	switch j.Type {
+	case store.JobPush:
+		return w.push(ctx, j)
+	case store.JobDigest:
+		return w.digest(ctx, j)
+	}
 	if j.Type == store.JobDeleteFile {
 		var key string
 		if err := json.Unmarshal([]byte(j.Payload), &key); err != nil {
@@ -143,6 +168,10 @@ var mails = map[string][2]text{
 	"invite": {
 		{"Undangan bergabung di Sprintline", "Anda diundang ke ruang kerja \"%s\".\n\nBuka tautan ini untuk bergabung (berlaku 7 hari):\n%s/invite#%s\n"},
 		{"Invitation to join Sprintline", "You are invited to the workspace \"%s\".\n\nOpen this link to join (valid for 7 days):\n%s/invite#%s\n"},
+	},
+	"digest": {
+		{"Notifikasi baru di Sprintline", "Ini terjadi sejak Anda terakhir membuka Sprintline.\n\n%sUntuk berhenti menerima email ini, buka %s/settings\n"},
+		{"New notifications in Sprintline", "This happened since you last opened Sprintline.\n\n%sTo stop receiving these emails, open %s/settings\n"},
 	},
 	"exists": {
 		{"Anda sudah punya akun Sprintline", "Email ini sudah terdaftar. Silakan masuk di:\n%s/login\n\nJika lupa password, gunakan \"Lupa password\" di halaman tersebut.\n"},

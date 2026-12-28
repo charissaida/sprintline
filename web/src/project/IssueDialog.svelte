@@ -6,7 +6,8 @@
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
   import { ApiError, message, priorityNames, read, type IssueDetail, type Priority, type Timeline as TimelineData } from '../lib/api'
-  import { byOrder, type ProjectData } from '../lib/project.svelte'
+  import { byOrder, mentionable, type ProjectData } from '../lib/project.svelte'
+  import { inbox, markRead } from '../lib/inbox.svelte'
   import { session } from '../lib/state.svelte'
   import { setField } from '../lib/project.svelte'
   import { notify } from '../lib/notify'
@@ -69,6 +70,11 @@
   const revision = $derived(issue && `${issue.version} ${data.changes.get(issue.id) ?? 0} ${data.changes.get('') ?? 0}`)
   $effect(() => {
     if (revision) untrack(loadTimeline)
+  })
+
+  // Yang tampil di layar dianggap sudah dibaca, termasuk komentar yang baru masuk.
+  $effect(() => {
+    if (timeline && issue && inbox.unread && inbox.visible) markRead({ issue_id: issue.id }).catch(() => {})
   })
 
   function adopt(d: IssueDetail) {
@@ -180,7 +186,7 @@
           {#await import('../lib/Editor.svelte')}
             <p class="hint" role="status">{t('Memuat…')}</p>
           {:then m}
-            {#key editorKey}<m.default value={description} label={t('Deskripsi')} onchange={(v) => (description = v)} />{/key}
+            {#key editorKey}<m.default value={description} people={mentionable(data)} label={t('Deskripsi')} onchange={(v) => (description = v)} />{/key}
           {:catch}
             <p role="alert" class="text-sm text-destructive">{t('Editor tidak dapat dimuat. Periksa koneksi Anda.')}</p>
           {/await}

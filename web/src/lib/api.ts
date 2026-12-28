@@ -2,7 +2,7 @@ import { lang, t, type Key } from './i18n.svelte'
 import { cache, net } from './offline.svelte'
 
 export type Role = 'admin' | 'member' | 'guest'
-export type User = { id: string; name: string; email: string }
+export type User = { id: string; name: string; email: string; email_off: boolean }
 export type Workspace = { id: string; name: string; slug: string; role: Role }
 export type Member = { user_id: string; name: string; email: string; role: Role }
 export type Invitation = { id: string; email: string; role: Role; max_uses: number; use_count: number; expires_at: number }

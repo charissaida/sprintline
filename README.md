@@ -16,7 +16,7 @@ Manajemen proyek yang ringan: satu binary Go, SQLite bawaan (PostgreSQL opsional
 3. Di DevCatz, tambahkan folder proyek ini sebagai site, lalu jalankan. DevCatz menjalankan dua proses: Vite di `https://sprintline.localhost` dan server Go di `https://api.sprintline.localhost`. Perubahan di `web/` langsung terlihat.
 4. Buka <https://sprintline.localhost>. Email pendaftaran dan undangan muncul di menu Mail DevCatz.
 
-PWA dan mode offline hanya aktif pada hasil build. Untuk mencobanya, buka `https://api.sprintline.localhost` setelah `npm run build`, lalu jalankan ulang site.
+Notifikasi push berfungsi lewat DevCatz karena alamatnya HTTPS, asalkan server dapat mengakses internet. PWA dan mode offline hanya aktif pada hasil build. Untuk mencobanya, buka `https://api.sprintline.localhost` setelah `npm run build`, lalu jalankan ulang site.
 
 Tanpa DevCatz: jalankan `go run ./cmd/sprintline` dengan `BASE_URL=http://localhost:8080`. Jika `SMTP_HOST` kosong, email disimpan di `data/outbox`.
 
@@ -34,7 +34,7 @@ Atur `DB_DRIVER=postgres` dan `DATABASE_URL` di `.env`. Tabel dibuat otomatis sa
 2. Dengan `.env` masih `DB_DRIVER=sqlite`, jalankan `go run ./cmd/sprintline db copy "postgres://..."`. Database tujuan harus kosong. Alamatnya juga bisa diisi lewat `COPY_TO_DATABASE_URL`.
 3. Ubah `DB_DRIVER` dan `DATABASE_URL`, lalu jalankan aplikasi. Berkas SQLite tidak diubah.
 
-Lampiran selalu disimpan di `data/files`, juga saat memakai PostgreSQL. Sertakan folder itu dalam setiap backup.
+Lampiran selalu disimpan di `data/files`, juga saat memakai PostgreSQL. Kunci notifikasi push dibuat otomatis di `data/vapid.pem`. Sertakan keduanya dalam setiap backup, dan jangan pernah membagikan `vapid.pem`. Jika kunci itu hilang, tiap perangkat mendaftar ulang sendiri saat aplikasi dibuka.
 
 ## Pengujian
 
@@ -63,7 +63,8 @@ Jalankan di belakang reverse proxy HTTPS dengan `BASE_URL=https://...`, SMTP yan
 | `internal/store` | Satu-satunya tempat SQL ditulis |
 | `internal/storage` | Berkas lampiran di disk |
 | `internal/auth` | Password dan token |
-| `internal/jobs` | Email latar belakang |
+| `internal/jobs` | Email, ringkasan notifikasi, dan push di latar belakang |
+| `internal/push` | Pengiriman Web Push |
 | `migrations` | Skema per database |
 | `web` | Frontend dan PWA |
 

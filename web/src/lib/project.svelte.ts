@@ -1,5 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity'
 import { locale } from './i18n.svelte'
+import { checkInbox } from './inbox.svelte'
+import { session } from './state.svelte'
 import { api, ApiError, message, newID, read, type Issue, type IssueDetail, type ProjectDetail } from './api'
 
 type Op = { id: string; changes: Partial<Issue> }
@@ -47,6 +49,7 @@ export class ProjectData {
     // "ready" juga datang setelah tersambung ulang; kejadian yang terlewat ditutup dengan memuat ulang.
     es.addEventListener('ready', () => (this.load(), this.#bump('')))
     es.addEventListener('timeline', (e) => this.#bump(JSON.parse(e.data).id))
+    es.addEventListener('notify', checkInbox)
     es.addEventListener('reload', () => this.load())
     es.addEventListener('project', () => this.loadDetail().catch(() => {}))
     es.addEventListener('issue', (e) => this.#accept(JSON.parse(e.data)))
@@ -191,6 +194,9 @@ export class ProjectData {
     this.#remove(id)
   }
 }
+
+/** Orang yang dapat disebut: semua yang dapat membuka proyek, kecuali diri sendiri. */
+export const mentionable = (data: ProjectData) => data.detail!.people.filter((p) => p.user_id !== session.user?.id).map((p) => ({ id: p.user_id, name: p.name }))
 
 export const byOrder = (a: Issue, b: Issue) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : 1)
 

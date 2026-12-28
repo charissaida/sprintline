@@ -82,6 +82,7 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, u store.U
 		return err
 	}
 	s.timelineChanged(r)
+	s.hub.notify(c.Notified)
 	return writeJSON(w, http.StatusCreated, c)
 }
 
@@ -102,6 +103,7 @@ func (s *Server) updateComment(w http.ResponseWriter, r *http.Request, u store.U
 		return err
 	}
 	s.timelineChanged(r)
+	s.hub.notify(c.Notified)
 	return writeJSON(w, http.StatusOK, c)
 }
 

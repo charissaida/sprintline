@@ -3,7 +3,7 @@
   import { api, message, newID, priorityNames, type Activity, type Comment as CommentData, type Issue, type Priority, type Timeline } from '../lib/api'
   import { locale, t } from '../lib/i18n.svelte'
   import { notify } from '../lib/notify'
-  import { initials, showDate, type ProjectData } from '../lib/project.svelte'
+  import { initials, mentionable, showDate, type ProjectData } from '../lib/project.svelte'
   import { session } from '../lib/state.svelte'
   import Comment from './Comment.svelte'
 
@@ -14,6 +14,7 @@
   const path = $derived(`${data.path}/issues/${issue.id}/comments`)
   const time = $derived(new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }))
   const isMine = (c: CommentData) => c.author_id === session.user?.id
+  const people = $derived(mentionable(data))
   const code = (n: string) => `${data.detail!.project.identifier}-${n}`
 
   type Item = { id: string; at: number; comment?: CommentData; text?: string }
@@ -101,7 +102,7 @@
           <div class="min-w-0 flex-1">
             <p class="text-sm"><strong class="font-semibold">{person(c.author)}</strong> <span class="text-muted-foreground"><time datetime={new Date(c.created_at).toISOString()}>{time.format(c.created_at)}</time>{c.version > 1 ? ', ' + t('diubah') : ''}</span></p>
             {#if editing === c.id}
-              <div class="mt-1"><Comment value={c.body} submit="Simpan" send={(v) => update(c, v)} cancel={() => (editing = '')} bind:dirty /></div>
+              <div class="mt-1"><Comment value={c.body} {people} submit="Simpan" send={(v) => update(c, v)} cancel={() => (editing = '')} bind:dirty /></div>
             {:else}
               <!-- Sudah dibersihkan server, lihat internal/api/html.go. -->
               <div class="prose mt-0.5">{@html c.body}</div>
@@ -124,7 +125,7 @@
   </ol>
   <div class="mt-4">
     {#if writing}
-      <Comment submit="Kirim" send={create} cancel={() => (writing = false)} bind:dirty />
+      <Comment {people} submit="Kirim" send={create} cancel={() => (writing = false)} bind:dirty />
     {:else if !editing}
       <Button variant="outline" class="w-full justify-start font-normal text-muted-foreground" onclick={() => (writing = true)}>{t('Tulis komentar')}</Button>
     {/if}

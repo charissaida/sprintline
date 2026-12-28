@@ -20,19 +20,22 @@ export function onLink(e: MouseEvent) {
   go(a.pathname + a.hash)
 }
 
-export const session = $state<{ ready: boolean; user: User | null; workspaces: Workspace[]; error: string }>({
+export const session = $state<{ ready: boolean; user: User | null; workspaces: Workspace[]; pushKey: string; error: string }>({
   ready: false,
   user: null,
   workspaces: [],
+  pushKey: '',
   error: '',
 })
 
 export async function refresh() {
   session.error = ''
   try {
-    const me = await read<{ user: User; workspaces: Workspace[] }>('/me')
+    const me = await read<{ user: User; workspaces: Workspace[]; push_key: string }>('/me')
     session.user = me.user
     session.workspaces = me.workspaces
+    session.pushKey = me.push_key
+    if (localStorage.push) import('./push').then((m) => m.syncPush()).catch(() => {}) // dicoba lagi saat aplikasi dibuka berikutnya
   } catch (e) {
     session.user = null
     session.workspaces = []
@@ -49,6 +52,8 @@ export async function loadProjects(workspaceID: string) {
 
 export async function logout() {
   await api('POST', '/auth/logout')
+  // Sesi yang berakhir sudah menghentikan push dari server. Ini merapikan sisi browser.
+  if (localStorage.push) await import('./push').then((m) => m.disablePush()).catch(() => {})
   // Tema dan bahasa milik perangkat, bukan akun.
   const keep = ['theme', 'lang'].map((k) => [k, localStorage.getItem(k)] as const)
   localStorage.clear()

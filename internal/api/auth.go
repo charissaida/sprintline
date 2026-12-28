@@ -165,5 +165,10 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u store.User) error 
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, map[string]any{"user": u, "workspaces": ws})
+	if v := english(r); v != u.English {
+		if err := s.store.SetEnglish(r.Context(), u.ID, v); err != nil {
+			return err
+		}
+	}
+	return writeJSON(w, http.StatusOK, map[string]any{"user": u, "workspaces": ws, "push_key": s.pushKey})
 }

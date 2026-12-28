@@ -23,6 +23,8 @@ type User struct {
 	Name         string `json:"name"`
 	Email        string `json:"email"`
 	PasswordHash string `json:"-"`
+	EmailOff     bool   `json:"email_off"`
+	English      bool   `json:"-"`
 }
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -36,9 +38,9 @@ func userByEmail(ctx context.Context, c conn, email string) (u User, err error) 
 }
 
 func (s *Store) UserBySession(ctx context.Context, token string) (u User, err error) {
-	err = s.row(ctx, `SELECT u.id, u.name, u.email, u.password_hash FROM sessions s
+	err = s.row(ctx, `SELECT u.id, u.name, u.email, u.password_hash, u.email_off, u.english FROM sessions s
 		JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`, auth.HashToken(token), now()).
-		Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash)
+		Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.EmailOff, &u.English)
 	return u, notFound(err)
 }
 

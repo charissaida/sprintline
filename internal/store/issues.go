@@ -32,7 +32,8 @@ type Issue struct {
 
 type IssueDetail struct {
 	Issue
-	Description string `json:"description"`
+	Description string   `json:"description"`
+	Notified    []string `json:"-"`
 }
 
 // Opt membedakan "tidak dikirim" (Set=false) dari "dikosongkan" (Value=nil).
@@ -276,7 +277,10 @@ func (s *Store) CreateIssue(ctx context.Context, userID, projectID, id string, f
 		if err := f.saveLinks(ctx, c, id); err != nil {
 			return err
 		}
-		out, err = issueByID(ctx, c, projectID, id)
+		if out, err = issueByID(ctx, c, projectID, id); err != nil {
+			return err
+		}
+		out.Notified, err = notifyIssue(ctx, c, p, userID, IssueDetail{}, out)
 		return err
 	})
 	if isUnique(err) { // ID dipakai tugas di proyek lain
@@ -362,7 +366,11 @@ func (s *Store) UpdateIssue(ctx context.Context, userID, projectID, id string, v
 		if out, err = issueByID(ctx, c, projectID, id); err != nil {
 			return err
 		}
-		return recordChanges(ctx, c, userID, cur, out)
+		if err := recordChanges(ctx, c, userID, cur, out); err != nil {
+			return err
+		}
+		out.Notified, err = notifyIssue(ctx, c, p, userID, cur, out)
+		return err
 	})
 	return out, err
 }

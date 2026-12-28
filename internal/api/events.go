@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -62,6 +63,17 @@ func (h *hub) drop(s *subscriber) {
 }
 
 func (h *hub) publish(project, event string, v any) {
+	h.send(event, v, func(s *subscriber) bool { return s.project == project })
+}
+
+// notify memberi tahu penerima notifikasi, proyek apa pun yang sedang mereka buka.
+func (h *hub) notify(users []string) {
+	if len(users) > 0 {
+		h.send("notify", struct{}{}, func(s *subscriber) bool { return slices.Contains(users, s.user) })
+	}
+}
+
+func (h *hub) send(event string, v any, to func(*subscriber) bool) {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return
@@ -70,7 +82,7 @@ func (h *hub) publish(project, event string, v any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs {
-		if s.project != project {
+		if !to(s) {
 			continue
 		}
 		select {
