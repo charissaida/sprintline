@@ -48,6 +48,14 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request, u store.User) 
 	return writeJSON(w, http.StatusOK, t)
 }
 
+func (s *Server) activity(w http.ResponseWriter, r *http.Request, u store.User) error {
+	list, err := s.store.Activity(r.Context(), u.ID, r.PathValue("p"))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, list)
+}
+
 func (s *Server) timelineChanged(r *http.Request) {
 	s.hub.publish(r.PathValue("p"), "timeline", map[string]string{"id": r.PathValue("id")})
 }

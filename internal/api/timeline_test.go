@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"sprintline/internal/store"
 )
@@ -192,6 +193,39 @@ func TestActivities(t *testing.T) {
 			"start_date:>2026-01-01\ndue_date:>2026-01-05\ndue_date:2026-01-05>\nestimate:>3\nparent:>1\nstate:Dikerjakan>Selesai\n"
 		if got != want {
 			t.Errorf("riwayat:\n%s\nseharusnya:\n%s", got, want)
+		}
+	})
+}
+
+func TestProjectActivity(t *testing.T) {
+	each(t, func(t *testing.T, e *env) {
+		a, guest, outsider := e.signup("ani"), e.signup("tamu"), e.signup("luar")
+		ws := a.workspace("tim")
+		guest.join(a, ws, "guest")
+		p, other := a.project(ws, "Satu", "public"), a.project(ws, "Dua", "public")
+		q := "/api/projects/" + p + "/activity"
+		e.want(guest.do("GET", q, nil), 404)
+		e.want(a.do("PUT", "/api/projects/"+p+"/members/"+guest.id, obj{"role": "guest"}), 204)
+		e.want(e.anon().do("GET", q, nil), 401)
+		e.want(outsider.do("GET", q, nil), 404)
+		a.issue(other, obj{"title": "rahasia"})
+		v := a.issue(p, obj{"title": "x"})
+		e.want(a.do("PATCH", "/api/projects/"+p+"/issues/"+v.ID, obj{"version": v.Version, "title": "y"}), 200)
+		time.Sleep(2 * time.Millisecond)
+		guest.comment("/api/projects/"+p+"/issues/"+v.ID, "<p>isi</p>")
+		r := e.want(guest.do("GET", q, nil), 200)
+		got := ""
+		for _, x := range parse[[]store.ProjectActivity](e, r) {
+			got += fmt.Sprintln(x.Actor, x.Verb, x.New, x.Number, x.Title)
+		}
+		if !strings.HasPrefix(got, "tamu comment  1 y\n") || !strings.Contains(got, "ani title y 1 y\n") || !strings.Contains(got, "ani created  1 y\n") || strings.Count(got, "\n") != 3 || strings.Contains(r.body, "isi") {
+			t.Fatal(got)
+		}
+		for range 25 {
+			a.issue(p, obj{"title": "banyak"})
+		}
+		if n := len(parse[[]store.ProjectActivity](e, e.want(a.do("GET", q, nil), 200))); n != 20 {
+			t.Fatal(n)
 		}
 	})
 }

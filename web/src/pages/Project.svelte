@@ -32,7 +32,7 @@
   $effect.pre(() => {
     if (sub in views) localStorage.setItem('view', (last = sub as Layout))
   })
-  const pages: Record<string, Key> = { sprints: 'Sprint', modules: 'Modul', pages: 'Halaman' }
+  const pages: Record<string, Key> = { summary: 'Ringkasan', sprints: 'Sprint', modules: 'Modul', pages: 'Halaman' }
   const page = $derived(sub === 'settings' || sub in pages ? sub : '')
   const number = $derived(/^\d+$/.test(sub) ? Number(sub) : 0)
   const canEdit = $derived((data.detail?.project.role ?? 'guest') !== 'guest')
@@ -138,6 +138,8 @@
     <p role="alert" class="p-6">{data.failed} <a class="link" href={'/w/' + workspace.slug}>{t('Lihat proyek lain')}</a></p>
   {:else if !data.loaded || !data.detail}
     <p class="hint p-6" role="status">{t('Memuat…')}</p>
+  {:else if page === 'summary'}
+    {#await import('../project/Summary.svelte') then m}<m.default {data} {base} {show} />{/await}
   {:else if page === 'sprints'}
     {#await import('../project/Cycles.svelte') then m}<m.default {data} {canEdit} show={(id) => show({ cycle: [id] })} />{/await}
   {:else if page === 'modules'}

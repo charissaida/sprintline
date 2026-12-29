@@ -54,6 +54,8 @@ export type IssueDetail = Issue & { description: string }
 
 export type Comment = { id: string; author_id: string | null; author: string; body: string; version: number; created_at: number }
 export type Activity = { id: string; actor: string; verb: string; old: string; new: string; created_at: number }
+/** Aktivitas di seluruh proyek, termasuk tugas baru dan komentar. */
+export type ProjectActivity = Activity & { number: number; title: string }
 export type Attachment = { id: string; uploaded_by: string | null; name: string; type: string; size: number }
 export type Timeline = { creator: string; comments: Comment[]; activities: Activity[]; more: boolean; attachments: Attachment[] }
 

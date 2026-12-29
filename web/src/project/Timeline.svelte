@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button'
-  import { api, message, newID, priorityNames, type Activity, type Comment as CommentData, type Issue, type Priority, type Timeline } from '../lib/api'
+  import { describe, person } from '../lib/activity'
+  import { api, message, newID, type Comment as CommentData, type Issue, type Timeline } from '../lib/api'
   import { locale, t } from '../lib/i18n.svelte'
   import { notify } from '../lib/notify'
-  import { initials, mentionable, showDate, type ProjectData } from '../lib/project.svelte'
+  import { initials, mentionable, type ProjectData } from '../lib/project.svelte'
   import { session } from '../lib/state.svelte'
   import Comment from './Comment.svelte'
 
@@ -15,53 +16,15 @@
   const time = $derived(new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }))
   const isMine = (c: CommentData) => c.author_id === session.user?.id
   const people = $derived(mentionable(data))
-  const code = (n: string) => `${data.detail!.project.identifier}-${n}`
 
   type Item = { id: string; at: number; comment?: CommentData; text?: string }
   const items = $derived.by(() => {
     const list: Item[] = [
       ...timeline.comments.map((c) => ({ id: c.id, at: c.created_at, comment: c })),
-      ...timeline.activities.map((a) => ({ id: a.id, at: a.created_at, text: describe(a) })),
+      ...timeline.activities.map((a) => ({ id: a.id, at: a.created_at, text: describe(a, data.detail!.project.identifier) })),
     ].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
     return [{ id: 'new', at: issue.created_at, text: t('{0} membuat tugas ini', person(timeline.creator)) }, ...list]
   })
-
-  function person(name: string) {
-    return name || t('Mantan anggota')
-  }
-
-  function describe({ actor, verb, old, new: now }: Activity): string {
-    const who = person(actor)
-    switch (verb) {
-      case 'title':
-        return t('{0} mengubah judul menjadi "{1}"', who, now)
-      case 'description':
-        return t('{0} mengubah deskripsi', who)
-      case 'state':
-        return t('{0} mengubah status dari {1} ke {2}', who, old, now)
-      case 'priority':
-        return t('{0} mengubah prioritas dari {1} ke {2}', who, t(priorityNames[old as Priority]), t(priorityNames[now as Priority]))
-      case 'assignee':
-        return now ? t('{0} menugaskan {1}', who, now) : t('{0} melepas {1} dari tugas ini', who, old)
-      case 'label':
-        return now ? t('{0} menambah label {1}', who, now) : t('{0} melepas label {1}', who, old)
-      case 'start_date':
-        return now ? t('{0} mengubah tanggal mulai menjadi {1}', who, showDate(now)) : t('{0} menghapus tanggal mulai', who)
-      case 'due_date':
-        return now ? t('{0} mengubah tenggat menjadi {1}', who, showDate(now)) : t('{0} menghapus tenggat', who)
-      case 'estimate':
-        return now ? t('{0} mengubah poin menjadi {1}', who, now) : t('{0} menghapus poin', who)
-      case 'parent':
-        return now ? t('{0} memilih {1} sebagai tugas induk', who, code(now)) : t('{0} melepas tugas induk {1}', who, code(old))
-      case 'cycle':
-        return now ? t('{0} memasukkan tugas ke {1}', who, now) : t('{0} mengeluarkan tugas dari {1}', who, old)
-      case 'module':
-        return now ? t('{0} memasukkan tugas ke modul {1}', who, now) : t('{0} mengeluarkan tugas dari modul {1}', who, old)
-      case 'attachment':
-        return now ? t('{0} melampirkan {1}', who, now) : t('{0} menghapus lampiran {1}', who, old)
-    }
-    return t('{0} mengubah tugas ini', who) // jenis baru dari server yang lebih baru
-  }
 
   async function run(fn: () => Promise<unknown>) {
     try {

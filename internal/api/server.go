@@ -110,6 +110,7 @@ func New(cfg config.Config, st *store.Store, wake func(), pushKey string, files 
 	private("POST /api/projects/{p}/views", s.saveView)
 	private("PATCH /api/projects/{p}/views/{id}", s.saveView)
 	private("DELETE /api/projects/{p}/views/{id}", s.deleteView)
+	private("GET /api/projects/{p}/activity", s.activity)
 	private("GET /api/projects/{p}/issues", s.listIssues)
 	private("POST /api/projects/{p}/issues", s.createIssue)
 	private("GET /api/projects/{p}/issues/{number}", s.getIssue)

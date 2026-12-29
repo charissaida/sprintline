@@ -106,6 +106,27 @@ func (s *Store) Timeline(ctx context.Context, userID, projectID, issueID string)
 	return t, err
 }
 
+type ProjectActivity struct {
+	Activity
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+}
+
+// Activity adalah kejadian terbaru di seluruh proyek: tugas baru, perubahan, dan komentar (tanpa isinya).
+func (s *Store) Activity(ctx context.Context, userID, projectID string) ([]ProjectActivity, error) {
+	if _, err := s.Project(ctx, userID, projectID); err != nil {
+		return nil, err
+	}
+	rows, err := s.rows(ctx, `SELECT x.id, COALESCE(u.name, ''), x.verb, x.old_value, x.new_value, x.created_at, x.sequence_id, x.title FROM (
+		SELECT i.id, i.created_by AS actor_id, 'created' AS verb, '' AS old_value, '' AS new_value, i.created_at, i.sequence_id, i.title FROM issues i WHERE i.project_id = ?
+		UNION ALL SELECT a.id, a.actor_id, a.verb, a.old_value, a.new_value, a.created_at, i.sequence_id, i.title FROM issues i JOIN issue_activities a ON a.issue_id = i.id WHERE i.project_id = ?
+		UNION ALL SELECT c.id, c.author_id, 'comment', '', '', c.created_at, i.sequence_id, i.title FROM issues i JOIN issue_comments c ON c.issue_id = i.id WHERE i.project_id = ?
+		) x LEFT JOIN users u ON u.id = x.actor_id ORDER BY x.created_at DESC, x.id DESC LIMIT 20`, projectID, projectID, projectID)
+	return collect(rows, err, func(r *sql.Rows, v *ProjectActivity) error {
+		return r.Scan(&v.ID, &v.Actor, &v.Verb, &v.Old, &v.New, &v.CreatedAt, &v.Number, &v.Title)
+	})
+}
+
 func record(ctx context.Context, c conn, issueID, actorID, verb, old, new string) error {
 	_, err := c.exec(ctx, "INSERT INTO issue_activities (id, issue_id, actor_id, verb, old_value, new_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 		NewID(), issueID, actorID, verb, old, new, now())
