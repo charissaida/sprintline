@@ -34,6 +34,7 @@ type IssueDetail struct {
 	Issue
 	Description string   `json:"description"`
 	Notified    []string `json:"-"`
+	Parent      *int     `json:"-"` // nomor tugas induk, hanya diisi saat ekspor
 }
 
 // Opt membedakan "tidak dikirim" (Set=false) dari "dikosongkan" (Value=nil).
@@ -229,6 +230,46 @@ func columnEnd(ctx context.Context, c conn, stateID string) (v float64, err erro
 	return v + sortGap, err
 }
 
+// insertIssue menyimpan satu tugas baru. Proyeknya harus sudah terkunci.
+func insertIssue(ctx context.Context, c conn, p Project, userID, id string, f IssueFields) error {
+	if err := f.check(ctx, c, p, id); err != nil {
+		return err
+	}
+	if f.StateID.Value == nil {
+		var first string
+		if err := c.row(ctx, `SELECT id FROM states WHERE project_id = ? ORDER BY CASE group_type WHEN 'unstarted' THEN 0 ELSE 1 END, sequence, id LIMIT 1`, p.ID).Scan(&first); err != nil {
+			return err
+		}
+		f.StateID.Value = &first
+	}
+	order, err := columnEnd(ctx, c, *f.StateID.Value)
+	if err != nil {
+		return err
+	}
+	var next int
+	if err := c.row(ctx, "UPDATE projects SET next_issue_number = next_issue_number + 1 WHERE id = ? RETURNING next_issue_number", p.ID).Scan(&next); err != nil {
+		return err
+	}
+	description, priority := "", "none"
+	if f.Description.Value != nil {
+		description = *f.Description.Value
+	}
+	if f.Priority.Value != nil {
+		priority = *f.Priority.Value
+	}
+	t := now()
+	if _, err := c.exec(ctx, `INSERT INTO issues (id, project_id, sequence_id, title, description, state_id, priority, estimate_point, sort_order,
+		parent_id, start_date, target_date, cycle_id, module_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, p.ID, next-1, *f.Title.Value, description, *f.StateID.Value, priority, f.Estimate.Value, order,
+		f.ParentID.Value, f.StartDate.Value, f.DueDate.Value, f.CycleID.Value, f.ModuleID.Value, userID, t, t); err != nil {
+		return err
+	}
+	if err := stampDone(ctx, c, "id = ?", id); err != nil {
+		return err
+	}
+	return f.saveLinks(ctx, c, id)
+}
+
 func (s *Store) CreateIssue(ctx context.Context, userID, projectID, id string, f IssueFields) (out IssueDetail, err error) {
 	err = s.inProject(ctx, userID, projectID, RoleMember, func(c conn, p Project) error {
 		if out, err = issueByID(ctx, c, projectID, id); err == nil {
@@ -239,42 +280,7 @@ func (s *Store) CreateIssue(ctx context.Context, userID, projectID, id string, f
 		} else if !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if err := f.check(ctx, c, p, id); err != nil {
-			return err
-		}
-		if f.StateID.Value == nil {
-			var first string
-			if err := c.row(ctx, `SELECT id FROM states WHERE project_id = ? ORDER BY CASE group_type WHEN 'unstarted' THEN 0 ELSE 1 END, sequence, id LIMIT 1`, projectID).Scan(&first); err != nil {
-				return err
-			}
-			f.StateID.Value = &first
-		}
-		order, err := columnEnd(ctx, c, *f.StateID.Value)
-		if err != nil {
-			return err
-		}
-		var next int
-		if err := c.row(ctx, "UPDATE projects SET next_issue_number = next_issue_number + 1 WHERE id = ? RETURNING next_issue_number", projectID).Scan(&next); err != nil {
-			return err
-		}
-		description, priority := "", "none"
-		if f.Description.Value != nil {
-			description = *f.Description.Value
-		}
-		if f.Priority.Value != nil {
-			priority = *f.Priority.Value
-		}
-		t := now()
-		if _, err := c.exec(ctx, `INSERT INTO issues (id, project_id, sequence_id, title, description, state_id, priority, estimate_point, sort_order,
-			parent_id, start_date, target_date, cycle_id, module_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, projectID, next-1, *f.Title.Value, description, *f.StateID.Value, priority, f.Estimate.Value, order,
-			f.ParentID.Value, f.StartDate.Value, f.DueDate.Value, f.CycleID.Value, f.ModuleID.Value, userID, t, t); err != nil {
-			return err
-		}
-		if err := stampDone(ctx, c, "id = ?", id); err != nil {
-			return err
-		}
-		if err := f.saveLinks(ctx, c, id); err != nil {
+		if err := insertIssue(ctx, c, p, userID, id, f); err != nil {
 			return err
 		}
 		if out, err = issueByID(ctx, c, projectID, id); err != nil {

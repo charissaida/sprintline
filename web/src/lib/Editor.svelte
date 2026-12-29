@@ -49,7 +49,6 @@
     const e = new Editor({
       element,
       content: start,
-      autofocus: 'end',
       injectCSS: false, // dilarang Content-Security-Policy, gayanya ada di app.css
       extensions: [Mention, ...extensions, StarterKit.configure({ heading: { levels: headings }, link: { openOnClick: false, defaultProtocol: 'https', protocols: ['http', 'https', 'mailto'] } })],
       editorProps: { attributes: { class: 'prose min-h-28 px-3 py-2 outline-none', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'aria-autocomplete': 'list' }, handleKeyDown: (_, k) => onkey(e, k) },
@@ -65,6 +64,9 @@
     })
     const before = e.getHTML()
     editor = e
+    // autofocus bawaan Tiptap menunggu sesaat, dan ketikan di celah itu jatuh ke tombol lain.
+    e.commands.setTextSelection(e.state.doc.content.size)
+    e.view.focus()
     return () => e.destroy()
   }
 

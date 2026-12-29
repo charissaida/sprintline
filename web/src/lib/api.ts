@@ -99,6 +99,18 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   return data as T
 }
 
+/** Mengunduh berkas buatan server, dengan bahasa yang sedang dipakai. */
+export async function download(path: string) {
+  const res = await fetch('/api' + path, { headers: { 'Accept-Language': lang.value } }).catch(() => null)
+  if (!res) throw new ApiError(0, t('Tidak dapat terhubung ke server. Periksa koneksi Anda.'))
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error ?? t('Server sedang bermasalah. Coba lagi.'))
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob()) // gagal jika sambungan terputus di tengah berkas
+  a.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? 'sprintline'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+}
+
 /** Membaca data dari server, atau salinan terakhirnya jika server tidak terjangkau. */
 export async function read<T>(path: string): Promise<T> {
   const at = cache.epoch()

@@ -114,6 +114,8 @@ func New(cfg config.Config, st *store.Store, wake func(), pushKey string, files 
 	private("GET /api/projects/{p}/issues", s.listIssues)
 	private("POST /api/projects/{p}/issues", s.createIssue)
 	private("GET /api/projects/{p}/issues/{number}", s.getIssue)
+	private("POST /api/projects/{p}/import", s.importIssues)
+	api.Handle("GET /api/projects/{p}/export", s.transfer(s.auth(s.export)))
 	private("PATCH /api/projects/{p}/issues/{id}", s.updateIssue)
 	private("POST /api/projects/{p}/issues/{id}/move", s.moveIssue)
 	private("DELETE /api/projects/{p}/issues/{id}", s.deleteIssue)

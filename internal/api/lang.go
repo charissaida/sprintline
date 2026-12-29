@@ -71,6 +71,8 @@ var messagesEN = map[string]string{
 	"Tanggal mulai tidak boleh melewati tenggat.":                               "The start date cannot be after the due date.",
 	"Judul wajib diisi.":                                                        "A title is required.",
 	"ID tidak valid.":                                                           "The ID is not valid.",
+	"Satu kiriman impor berisi 1-100 tugas.":                                    "One import request holds 1-100 tasks.",
+	"Format ekspor tidak dikenal.":                                              "Unknown export format.",
 	"Maksimal 20 pilihan.":                                                      "At most 20 choices.",
 	"Alamat harus 3-40 karakter: huruf kecil, angka, atau tanda hubung.":        "The address must be 3-40 characters: lowercase letters, numbers, or hyphens.",
 	"Jumlah pemakaian tautan harus 1-500.":                                      "The link limit must be 1-500 people.",

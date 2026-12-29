@@ -1,11 +1,12 @@
 <script lang="ts">
   import * as Card from '$lib/components/ui/card'
-  import { Button } from '$lib/components/ui/button'
+  import { Button, buttonVariants } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { Textarea } from '$lib/components/ui/textarea'
-  import { api, groupNames, message, read, roleNames, type Group, type Label as LabelData, type Member, type Role, type State } from '../lib/api'
+  import { api, download, groupNames, message, read, roleNames, type Group, type Label as LabelData, type Member, type Role, type State } from '../lib/api'
+  import { cn } from '$lib/utils'
   import { setField, type ProjectData } from '../lib/project.svelte'
   import { notify } from '../lib/notify'
   import { go, loadProjects } from '../lib/state.svelte'
@@ -70,6 +71,16 @@
     const ids = detail.states.map((s) => s.id)
     ;[ids[i], ids[i + by]] = [ids[i + by], ids[i]]
     run(t('Urutan disimpan.'), () => api('PUT', data.path + '/states/order', { ids }))
+  }
+
+  async function save(format: string) {
+    busy = true
+    try {
+      await download(`${data.path}/export?format=${format}`)
+    } catch (e) {
+      notify(e instanceof TypeError ? t('Unduhan terputus. Coba lagi.') : message(e), 'error')
+    }
+    busy = false
   }
 
   async function removeProject() {
@@ -179,6 +190,15 @@
           <Button type="submit" variant="outline" disabled={busy}>{t('Tambahkan')}</Button>
         </form>
       {/if}
+    </section>
+
+    <section>
+      <h2>{t('Impor dan ekspor')}</h2>
+      <p class="hint mt-1 max-w-prose">{t('CSV untuk dibuka di Excel. JSON lebih lengkap: termasuk komentar dan format teks. Lampiran dan halaman tidak ikut.')}</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {#each ['csv', 'json'] as f (f)}<Button variant="outline" disabled={busy} onclick={() => save(f)}>{t('Unduh {0}', f.toUpperCase())}</Button>{/each}
+        {#if canLabel}<a class={cn(buttonVariants({ variant: 'outline' }))} href={`/w/${slug}/${detail.project.identifier}/import`}>{t('Impor dari CSV')}</a>{/if}
+      </div>
     </section>
 
     {#if admin}

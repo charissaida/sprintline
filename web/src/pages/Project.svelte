@@ -33,7 +33,7 @@
     if (sub in views) localStorage.setItem('view', (last = sub as Layout))
   })
   const pages: Record<string, Key> = { summary: 'Ringkasan', sprints: 'Sprint', modules: 'Modul', pages: 'Halaman' }
-  const page = $derived(sub === 'settings' || sub in pages ? sub : '')
+  const page = $derived(sub === 'settings' || sub === 'import' || sub in pages ? sub : '')
   const number = $derived(/^\d+$/.test(sub) ? Number(sub) : 0)
   const canEdit = $derived((data.detail?.project.role ?? 'guest') !== 'guest')
 
@@ -130,7 +130,7 @@
       {#each Object.entries(pages) as [id, name] (id)}
         <a class="tab" href={`${base}/${id}`} aria-current={page === id ? 'page' : undefined}>{t(name)}</a>
       {/each}
-      <a class="tab ml-auto" href={base + '/settings'} aria-current={page === 'settings' ? 'page' : undefined}>{t('Pengaturan')}</a>
+      <a class="tab ml-auto" href={base + '/settings'} aria-current={page === 'settings' || page === 'import' ? 'page' : undefined}>{t('Pengaturan')}</a>
     </nav>
   </div>
 
@@ -146,6 +146,8 @@
     {#await import('../project/Modules.svelte') then m}<m.default {data} {canEdit} show={(id) => show({ module: [id] })} />{/await}
   {:else if page === 'pages'}
     {#await import('../project/Pages.svelte')}<p class="hint p-6" role="status">{t('Memuat…')}</p>{:then m}<m.default {data} id={item} base={base + '/pages'} tasks={base} {canEdit} />{:catch}<p role="alert" class="p-6">{t('Halaman tidak dapat dimuat. Periksa koneksi Anda.')}</p>{/await}
+  {:else if page === 'import' && canEdit}
+    {#await import('../project/Import.svelte') then m}<m.default {data} {base} />{/await}
   {:else if page}
     {#await import('../project/Settings.svelte') then m}<m.default {data} slug={workspace.slug} />{/await}
   {:else}
@@ -167,7 +169,7 @@
       </form>
     {/if}
     {#if !data.issues.size}
-      <p class="hint p-6 text-center">{t('Belum ada tugas.')} {canEdit ? t('Tekan "Tugas baru" untuk membuat yang pertama.') : ''}</p>
+      <p class="hint p-6 text-center">{t('Belum ada tugas.')} {#if canEdit}{t('Tekan "Tugas baru" untuk membuat yang pertama.')} <a class="link" href={base + '/import'}>{t('Impor dari CSV')}</a>{/if}</p>
     {:else if !filtered.length}
       <p class="hint p-6 text-center">{t('Tidak ada tugas yang cocok dengan pencarian atau saringan.')}</p>
     {:else if last === 'board'}
