@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// DevCatz mengganti port server Go dan menyesuaikan API_TARGET lewat environment variable.
+// Alamat server Go, diatur lewat API_TARGET di .env atau environment variable.
 const target = loadEnv('', '..', 'API_').API_TARGET || 'http://127.0.0.1:8080'
 
 export default defineConfig({
