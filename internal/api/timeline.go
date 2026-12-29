@@ -129,7 +129,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, u store.User) er
 	if !store.ValidID(id) {
 		return bad("ID tidak valid.")
 	}
-	if err := s.store.CanAttach(r.Context(), u.ID, p, issue); err != nil {
+	if err := s.store.CanAttach(r.Context(), u.ID, p, issue, max(r.ContentLength, 0)); err != nil {
 		return err
 	}
 	if !s.limit.allow("upload|"+u.ID, 100, 10*time.Minute) {

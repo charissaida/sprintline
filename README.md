@@ -8,7 +8,7 @@ Aplikasinya dibuat seringan mungkin: server berupa satu berkas program Go dengan
 
 **Tugas**
 - Status yang dapat diatur per proyek, prioritas, penanggung jawab, label, poin, tanggal, dan tugas induk
-- Deskripsi dengan format teks, komentar, `@sebutan`, lampiran, dan riwayat perubahan
+- Deskripsi dengan format teks, komentar, `@sebutan`, riwayat perubahan, dan lampiran (maksimal 10 MB per berkas, 1 GB per ruang kerja, 5 GB per orang)
 - Perubahan dari anggota lain langsung terlihat tanpa memuat ulang halaman
 
 **Tampilan**

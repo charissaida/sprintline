@@ -51,6 +51,9 @@ const (
 	maxAttachments = 50
 	maxActivities  = 200
 
+	maxWorkspaceFiles = 1 << 30 // byte lampiran di satu ruang kerja
+	maxUserFiles      = 5 << 30 // byte lampiran satu orang di semua ruang kerja, agar batas di atas tidak diakali dengan membuat ruang kerja baru
+
 	commentSelect = `SELECT x.id, x.author_id, COALESCE(u.name, ''), x.body_html, x.version, x.created_at, x.updated_at
 		FROM issue_comments x LEFT JOIN users u ON u.id = x.author_id`
 	attachmentSelect = `SELECT x.id, x.uploaded_by, x.file_name, x.mime_type, x.size_bytes, x.created_at, x.storage_key FROM attachments x`
@@ -313,7 +316,7 @@ func (s *Store) DeleteComment(ctx context.Context, userID, projectID, issueID, i
 }
 
 // CanAttach diperiksa sebelum isi berkas diterima, agar yang tidak berhak tidak dapat memenuhi disk.
-func (s *Store) CanAttach(ctx context.Context, userID, projectID, issueID string) error {
+func (s *Store) CanAttach(ctx context.Context, userID, projectID, issueID string, size int64) error {
 	p, err := s.Project(ctx, userID, projectID)
 	if err != nil {
 		return err
@@ -324,12 +327,32 @@ func (s *Store) CanAttach(ctx context.Context, userID, projectID, issueID string
 	if rank(p.Role) < rank(RoleMember) {
 		return ErrForbidden
 	}
+	return fileRoom(ctx, s.conn, p, userID, size)
+}
+
+// fileRoom menjaga agar unggahan tidak memenuhi disk.
+// shortcut: unggahan bersamaan di proyek berbeda bisa sedikit melewati batas, kunci workspace jika batasnya harus tepat.
+func fileRoom(ctx context.Context, c conn, p Project, userID string, size int64) error {
+	var workspace, own int64
+	if err := c.row(ctx, `SELECT CAST(COALESCE(SUM(x.size_bytes), 0) AS BIGINT) FROM attachments x JOIN issues i ON i.id = x.issue_id
+		JOIN projects p ON p.id = i.project_id WHERE p.workspace_id = ?`, p.WorkspaceID).Scan(&workspace); err != nil {
+		return err
+	}
+	if workspace+size > maxWorkspaceFiles {
+		return InvalidError("Lampiran di ruang kerja ini sudah mencapai batas 1 GB. Hapus yang tidak dipakai.")
+	}
+	if err := c.row(ctx, "SELECT CAST(COALESCE(SUM(size_bytes), 0) AS BIGINT) FROM attachments WHERE uploaded_by = ?", userID).Scan(&own); err != nil {
+		return err
+	}
+	if own+size > maxUserFiles {
+		return InvalidError("Lampiran yang Anda unggah sudah mencapai batas 5 GB. Hapus yang tidak dipakai.")
+	}
 	return nil
 }
 
 // AddAttachment mencatat berkas yang sudah disimpan. added bernilai false jika ID itu sudah pernah tercatat.
 func (s *Store) AddAttachment(ctx context.Context, userID, projectID, issueID string, in Attachment) (out Attachment, added bool, err error) {
-	err = s.inIssue(ctx, userID, projectID, issueID, RoleMember, func(c conn, _ Project) error {
+	err = s.inIssue(ctx, userID, projectID, issueID, RoleMember, func(c conn, p Project) error {
 		if err := c.row(ctx, attachmentSelect+" WHERE x.id = ? AND x.issue_id = ?", in.ID, issueID).Scan(out.fields()...); err == nil {
 			if out.UploadedBy == nil || *out.UploadedBy != userID {
 				return ErrConflict
@@ -344,6 +367,9 @@ func (s *Store) AddAttachment(ctx context.Context, userID, projectID, issueID st
 		}
 		if n >= maxAttachments {
 			return InvalidError("Satu tugas maksimal memiliki 50 lampiran.")
+		}
+		if err := fileRoom(ctx, c, p, userID, in.Size); err != nil {
+			return err
 		}
 		in.UploadedBy, in.CreatedAt = &userID, now()
 		if _, err := c.exec(ctx, "INSERT INTO attachments (id, issue_id, uploaded_by, file_name, mime_type, size_bytes, storage_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
