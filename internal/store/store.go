@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -114,6 +115,9 @@ func Open(ctx context.Context, driver, url string) (*Store, error) {
 			db.SetMaxIdleConns(2)
 		}
 	case "postgres":
+		if err = requireTLS(url); err != nil {
+			return nil, err
+		}
 		db, err = sql.Open("pgx", url)
 		if err == nil {
 			db.SetMaxOpenConns(20)
@@ -132,6 +136,23 @@ func Open(ctx context.Context, driver, url string) (*Store, error) {
 	}
 	pg := driver == "postgres"
 	return &Store{db: db, pg: pg, conn: conn{db, pg}}, nil
+}
+
+// requireTLS menolak server lain tanpa verifikasi sertifikat, karena password dan data bisa disadap di jalan.
+func requireTLS(url string) error {
+	c, err := pgconn.ParseConfig(url)
+	if err != nil {
+		return err
+	}
+	hosts := append([]*pgconn.FallbackConfig{{Host: c.Host, TLSConfig: c.TLSConfig}}, c.Fallbacks...)
+	for _, h := range hosts {
+		ip, _ := netip.ParseAddr(h.Host)
+		local := h.Host == "localhost" || ip.IsLoopback() || strings.HasPrefix(h.Host, "/") // "/" berarti soket di komputer ini
+		if !local && (h.TLSConfig == nil || h.TLSConfig.InsecureSkipVerify) {
+			return errors.New("PostgreSQL di server lain wajib memakai sslmode=verify-full di DATABASE_URL")
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() error                   { return s.db.Close() }

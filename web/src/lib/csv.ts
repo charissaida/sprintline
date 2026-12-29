@@ -45,7 +45,7 @@ export function parseCSV(text: string): string[][] {
   }
   endRow()
   // Tanda petik di depan rumus dipasang oleh ekspor Sprintline, lihat plain di internal/api/transfer.go.
-  return rows.map((r) => r.map((v) => v.replace(/^'(?=[=+\-@\t\r])/, '')))
+  return rows.map((r) => r.map((v) => v.replace(/(^|[,;\t\r\n])'(?=[=+\-@＝＋－＠])/g, '$1')))
 }
 
 const months = ['jan', 'feb', 'mar', 'apr', 'mei|may', 'jun', 'jul', 'agu|agt|aug', 'sep', 'okt|oct', 'nov', 'des|dec'].map((m) => new RegExp(`^(${m})`, 'i'))

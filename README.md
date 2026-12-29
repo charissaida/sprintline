@@ -80,7 +80,7 @@ Tanpa pengaturan apa pun, aplikasi berjalan di `localhost:8080` dengan SQLite. U
 
 ### Memakai PostgreSQL
 
-Atur `DB_DRIVER=postgres` dan `DATABASE_URL`. Tabel dibuat otomatis saat aplikasi mulai. Untuk memindahkan data SQLite yang sudah ada:
+Atur `DB_DRIVER=postgres` dan `DATABASE_URL`. Jika PostgreSQL berada di server lain, `DATABASE_URL` wajib memakai `sslmode=verify-full`. Tabel dibuat otomatis saat aplikasi mulai. Untuk memindahkan data SQLite yang sudah ada:
 
 1. Hentikan aplikasi dan salin folder `data` sebagai cadangan.
 2. Dengan `DB_DRIVER=sqlite`, jalankan `go run ./cmd/sprintline db copy "postgres://..."`. Database tujuan harus kosong. Alamatnya juga bisa diisi lewat `COPY_TO_DATABASE_URL`.

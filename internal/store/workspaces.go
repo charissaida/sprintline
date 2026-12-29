@@ -192,6 +192,13 @@ func (s *Store) SetMember(ctx context.Context, actorID, workspaceID, targetID, r
 				return err
 			}
 		}
+		if actorID != targetID && rank(role) < rank(current) {
+			// Tautan bersama dan undangan lama untuk orang ini bisa mengembalikan akses yang baru dicabut.
+			if _, err := c.exec(ctx, `UPDATE invitations SET revoked_at = ? WHERE workspace_id = ? AND revoked_at IS NULL
+				AND (email = '' OR email = (SELECT email FROM users WHERE id = ?))`, now(), workspaceID, targetID); err != nil {
+				return err
+			}
+		}
 		if role == "" {
 			// Akses proyek dan penugasan ikut dihapus, agar tidak hidup lagi jika orangnya diundang ulang.
 			if _, err := c.exec(ctx, "DELETE FROM project_members WHERE user_id = ? AND project_id IN (SELECT id FROM projects WHERE workspace_id = ?)", targetID, workspaceID); err != nil {

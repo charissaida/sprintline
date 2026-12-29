@@ -171,10 +171,6 @@ func (s *Server) secure(next http.Handler) http.Handler {
 func (s *Server) wrap(h handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if strings.ContainsRune(r.URL.Path, 0) || !utf8.ValidString(r.URL.Path) {
-			s.fail(w, r, store.ErrNotFound)
-			return
-		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
 		r = r.WithContext(ctx)
@@ -197,6 +193,10 @@ func (s *Server) stream(h handler) http.Handler {
 
 func (s *Server) auth(h userHandler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
+		// PostgreSQL menolak teks seperti ini. Rute tanpa login tidak memakai isi alamatnya.
+		if strings.ContainsRune(r.URL.Path, 0) || !utf8.ValidString(r.URL.Path) {
+			return store.ErrNotFound
+		}
 		c, err := r.Cookie(cookieName)
 		if err != nil {
 			return apiError{http.StatusUnauthorized, "Silakan masuk."}

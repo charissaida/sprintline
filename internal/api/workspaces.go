@@ -65,6 +65,13 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request, u store.Us
 	if err != nil {
 		return err
 	}
+	if ws.Role == store.RoleGuest { // tamu umumnya orang luar, jadi hanya melihat emailnya sendiri
+		for i := range members {
+			if members[i].UserID != u.ID {
+				members[i].Email = ""
+			}
+		}
+	}
 	out := map[string]any{"workspace": ws, "members": members}
 	if ws.Role == store.RoleAdmin {
 		if out["invitations"], err = s.store.Invitations(r.Context(), ws.ID); err != nil {
@@ -125,7 +132,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, u stor
 			return bad("Admin hanya dapat diundang lewat email.")
 		}
 	}
-	if !s.limit.allow("invite|"+u.ID, 60, time.Hour) {
+	if !s.limit.allow("invite|"+u.ID, 60, time.Hour) || inv.Email != "" && !s.limit.allow("invite-to|"+inv.Email, 5, time.Hour) {
 		return errLimited
 	}
 	inv, token, err := s.store.CreateInvitation(r.Context(), u.ID, inv, english(r))

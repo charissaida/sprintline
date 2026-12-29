@@ -134,7 +134,7 @@ export default {
   'Tautan disalin.': 'Link copied.',
   'Tautan tidak dapat disalin otomatis. Salin dari kolomnya.': 'The link could not be copied automatically. Copy it from the field.',
   'Tinggalkan ruang kerja ini?': 'Leave this workspace?',
-  'Keluarkan {0} dari ruang kerja ini?': 'Remove {0} from this workspace?',
+  'Keluarkan {0} dari ruang kerja ini? Tautan undangan yang masih aktif ikut dicabut.': 'Remove {0} from this workspace? Active invitation links will be revoked too.',
   '{0} dikeluarkan.': '{0} was removed.',
   'Kembali ke proyek': 'Back to projects',
   'Pengaturan {0}': '{0} settings',

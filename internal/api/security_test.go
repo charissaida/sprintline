@@ -346,9 +346,9 @@ func TestRequestGuards(t *testing.T) {
 				t.Fatalf("header %s: %q", k, r.header.Get(k))
 			}
 		}
-		// Serentak pun, batas percobaan login per akun tidak terlewati.
+		// Serentak pun, batas percobaan login per akun dari satu IP tidak terlewati.
 		got := race(25, func(int) int {
-			return e.anon().do("POST", "/api/auth/login", obj{"email": a.email, "password": "salah-salah-salah"}).status
+			return e.anon().do("POST", "/api/auth/login", obj{"email": a.email, "password": "salah-salah-salah"}, "X-Forwarded-For", "9.9.9.9").status
 		})
 		if got[401] != 10 || got[429] != 15 {
 			t.Fatal(got)

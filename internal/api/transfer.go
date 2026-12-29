@@ -261,13 +261,12 @@ func (x *exporter) row(v exportIssue) {
 	x.csv.Write(cells)
 }
 
+// formula juga mengenali awal rumus setelah pemisah, karena spreadsheet dengan setelan negara
+// lain bisa memecah satu sel di sana. Pasangannya ada di web/src/lib/csv.ts.
+var formula = regexp.MustCompile(`(^|[,;\t\r\n])([=+\-@＝＋－＠])`)
+
 // plain mencegah aplikasi spreadsheet menjalankan isi tugas sebagai rumus.
-func plain(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
-}
+func plain(s string) string { return formula.ReplaceAllString(s, "$1'$2") }
 
 func (x *exporter) close() {
 	if x.csv != nil {

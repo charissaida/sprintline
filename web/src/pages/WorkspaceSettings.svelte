@@ -83,7 +83,7 @@
 
   async function remove(m: Member) {
     const self = m.user_id === session.user?.id
-    if (!confirm(self ? t('Tinggalkan ruang kerja ini?') : t('Keluarkan {0} dari ruang kerja ini?', m.name))) return
+    if (!confirm(self ? t('Tinggalkan ruang kerja ini?') : t('Keluarkan {0} dari ruang kerja ini? Tautan undangan yang masih aktif ikut dicabut.', m.name))) return
     if (!self) return run(t('{0} dikeluarkan.', m.name), () => api('DELETE', `${path}/members/${m.user_id}`))
     busy = true
     try {

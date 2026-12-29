@@ -21,6 +21,16 @@ func (s *Server) byIP(r *http.Request, action string, max int, per time.Duration
 	return nil
 }
 
+// byAccount membatasi per akun. Batas dari satu IP jauh lebih kecil daripada batas seluruhnya,
+// agar satu orang tidak dapat mengunci akun orang lain.
+func (s *Server) byAccount(r *http.Request, action, email string, max, total int, per time.Duration) error {
+	key := action + "|" + email
+	if !s.limit.allow(key+"|"+clientIP(r, s.cfg.TrustedProxies), max, per) || !s.limit.allow(key, total, per) {
+		return errLimited
+	}
+	return nil
+}
+
 // requestEmail selalu memberi jawaban yang sama, terdaftar atau tidak.
 func (s *Server) requestEmail(w http.ResponseWriter, r *http.Request) error {
 	var in struct{ Email, Purpose string }
@@ -39,8 +49,8 @@ func (s *Server) requestEmail(w http.ResponseWriter, r *http.Request) error {
 	if err := s.byIP(r, "email", 20, time.Hour); err != nil {
 		return err
 	}
-	if !s.limit.allow("email-to|"+email, 5, time.Hour) {
-		return errLimited
+	if err := s.byAccount(r, "email-to", email, 5, 20, time.Hour); err != nil {
+		return err
 	}
 	if err := s.store.EnqueueEmail(r.Context(), store.EmailJob{Kind: in.Purpose, Email: email, English: english(r)}); err != nil {
 		return err
@@ -112,9 +122,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if err := s.byIP(r, "login", 30, 5*time.Minute); err != nil {
 		return err
 	}
-	account := "login-to|" + email
-	if !s.limit.allow(account, 10, 15*time.Minute) {
-		return errLimited
+	if err := s.byAccount(r, "login-to", email, 10, 100, 15*time.Minute); err != nil {
+		return err
 	}
 	u, err := s.store.UserByEmail(r.Context(), email)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -134,7 +143,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	s.limit.reset(account)
+	s.limit.reset("login-to|" + email + "|" + clientIP(r, s.cfg.TrustedProxies))
 	return s.startSession(w, r, session)
 }
 
