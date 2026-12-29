@@ -68,6 +68,25 @@ export function matcher(data: ProjectData, options: Options, filters: Filters): 
   return (i) => tests.every((test) => test(i))
 }
 
+/** Tugas dalam kelompok yang tidak kosong, menurut urutan di proyek. */
+export function grouped(data: ProjectData, issues: Issue[], by: GroupBy): (Option & { list: Issue[] })[] {
+  const { states, cycles, modules, people } = data.detail!
+  const groups: Record<GroupBy, () => Option[]> = {
+    state: () => states,
+    priority: () => (Object.keys(priorityNames) as Priority[]).map((id) => ({ id, name: t(priorityNames[id]) })),
+    cycle: () => [...cycles, { id: '', name: t('Tanpa sprint') }],
+    module: () => [...modules, { id: '', name: t('Tanpa modul') }],
+    assignee: () => [...people.map((p) => ({ id: p.user_id, name: p.name })), { id: '', name: t('Belum ditugaskan') }],
+  }
+  const keys: Record<GroupBy, (i: Issue) => (string | null)[]> = { state: (i) => [i.state_id], priority: (i) => [i.priority], cycle: (i) => [i.cycle_id], module: (i) => [i.module_id], assignee: (i) => i.assignees }
+  const out = new Map(groups[by]().map(({ id, name }) => [id, { id, name, list: [] as Issue[] }]))
+  for (const i of issues) {
+    const held = keys[by](i).filter((k) => k && out.has(k))
+    for (const k of held.length ? held : ['']) out.get(k!)?.list.push(i)
+  }
+  return [...out.values()].filter((g) => g.list.length)
+}
+
 /** Bentuk tetap untuk disimpan dan dibandingkan. */
 export function tidy(v: ViewSettings): ViewSettings {
   const out: ViewSettings = { group: v.group || 'state', sort: v.sort || 'number', down: !!v.down }

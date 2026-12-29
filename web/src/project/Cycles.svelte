@@ -5,12 +5,11 @@
   import { api, message, type Cycle, type Issue } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
   import { notify } from '../lib/notify'
-  import { showDate, today, type ProjectData } from '../lib/project.svelte'
+  import { addDays, daysBetween, showDate, today, type ProjectData } from '../lib/project.svelte'
   import Burndown from './Burndown.svelte'
   import Progress from './Progress.svelte'
 
   let { data, canEdit, show }: { data: ProjectData; canEdit: boolean; show: (id: string) => void } = $props()
-  const DAY = 86_400_000
   let form = $state<Cycle | null>(null)
   let busy = $state(false)
   let opened = $state<Record<string, boolean>>({})
@@ -23,14 +22,12 @@
     for (const i of data.issues.values()) if (i.cycle_id) out.get(i.cycle_id)?.push(i) ?? out.set(i.cycle_id, [i])
     return out
   })
-  const add = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
-  const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY
 
   /** Sprint berikutnya menyambung yang terakhir dengan lama yang sama. Yang pertama dua minggu. */
   function fresh() {
     const last = cycles[0]
-    const start = last && last.end_date >= today() ? add(last.end_date, 1) : today()
-    form = { id: '', name: `Sprint ${cycles.length + 1}`, start_date: start, end_date: add(start, last ? days(last.start_date, last.end_date) : 13) }
+    const start = last && last.end_date >= today() ? addDays(last.end_date, 1) : today()
+    form = { id: '', name: `Sprint ${cycles.length + 1}`, start_date: start, end_date: addDays(start, last ? daysBetween(last.start_date, last.end_date) : 13) }
   }
 
   async function run(done: string, fn: () => Promise<unknown>) {
@@ -57,8 +54,8 @@
   function when(c: Cycle) {
     const now = today()
     if (c.end_date < now) return t('Berakhir')
-    if (c.start_date > now) return t('Mulai dalam {0} hari', days(now, c.start_date))
-    return c.end_date === now ? t('Hari terakhir') : t('Sisa {0} hari', days(now, c.end_date))
+    if (c.start_date > now) return t('Mulai dalam {0} hari', daysBetween(now, c.start_date))
+    return c.end_date === now ? t('Hari terakhir') : t('Sisa {0} hari', daysBetween(now, c.end_date))
   }
 </script>
 

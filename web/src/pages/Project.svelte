@@ -25,7 +25,7 @@
     data.error = ''
   })
 
-  const views: Record<Layout, Key> = { list: 'Daftar', board: 'Papan', table: 'Tabel' }
+  const views: Record<Layout, Key> = { list: 'Daftar', board: 'Papan', table: 'Tabel', calendar: 'Kalender', gantt: 'Gantt' }
   const base = $derived(`/w/${workspace.slug}/${project.identifier}`)
   // Tampilan terakhir diingat, dan tetap terlihat di belakang detail tugas.
   let last = $state<Layout>((localStorage.getItem('view') as Layout) || 'list')
@@ -172,6 +172,10 @@
       {#await import('../project/BoardView.svelte') then m}<m.default {data} issues={filtered} {base} {canEdit} />{/await}
     {:else if last === 'table'}
       {#await import('../project/TableView.svelte') then m}<m.default {data} issues={filtered} {base} {canEdit} bind:sort bind:down />{/await}
+    {:else if last === 'calendar'}
+      {#await import('../project/CalendarView.svelte') then m}<m.default {data} issues={filtered} {base} {canEdit} />{/await}
+    {:else if last === 'gantt'}
+      {#await import('../project/GanttView.svelte') then m}<m.default {data} issues={filtered} {base} {canEdit} bind:by />{/await}
     {:else}
       <ListView {data} issues={filtered} {base} {canEdit} bind:by />
     {/if}

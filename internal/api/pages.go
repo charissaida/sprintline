@@ -120,7 +120,7 @@ type viewFilters struct {
 }
 
 var (
-	layouts    = map[string]bool{"list": true, "board": true, "table": true}
+	layouts    = map[string]bool{"list": true, "board": true, "table": true, "calendar": true, "gantt": true}
 	viewGroups = map[string]bool{"": true, "state": true, "priority": true, "assignee": true, "cycle": true, "module": true}
 	sorts      = map[string]bool{"": true, "number": true, "title": true, "state": true, "priority": true, "start_date": true, "due_date": true, "estimate": true, "cycle": true, "module": true}
 	filterItem = regexp.MustCompile(`^[0-9a-z-]{1,36}$`)

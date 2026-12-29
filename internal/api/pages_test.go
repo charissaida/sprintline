@@ -177,6 +177,12 @@ func TestViews(t *testing.T) {
 		for _, f := range []obj{{"x": 1}, {"state": "x"}, {"state": []string{"'; DROP TABLE issues; --"}}, {"group": "x"}, {"sort": "id; --"}, {"query": strings.Repeat("a", 101)}, {"label": make([]string, 51)}} {
 			e.want(member.do("POST", base, view("private", f)), 400)
 		}
+		for _, l := range []string{"calendar", "gantt"} {
+			v := view("private", obj{})
+			v["layout"] = l
+			id := parse[store.View](e, e.want(member.do("POST", base, v), 200)).ID
+			e.want(member.do("DELETE", base+"/"+id, nil), 204)
+		}
 		bad := view("private", obj{})
 		bad["layout"] = "x"
 		e.want(member.do("POST", base, bad), 400)

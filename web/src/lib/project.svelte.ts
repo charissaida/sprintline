@@ -216,6 +216,17 @@ export const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => [..
 export const dayOf = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 export const today = () => dayOf(new Date())
 
+const DAY = 86_400_000
+export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
+export const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY
+/** Senin pada minggu yang sama. */
+export const monday = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7))
+/** Jadwal digeser utuh, sehingga lamanya tetap. */
+export const shifted = (i: Issue, n: number): Partial<Issue> => ({ ...(i.start_date && { start_date: addDays(i.start_date, n) }), ...(i.due_date && { due_date: addDays(i.due_date, n) }) })
+
+export const isClosed = (data: ProjectData, i: Issue) => ['completed', 'cancelled'].includes(data.detail!.states.find((s) => s.id === i.state_id)?.group ?? '')
+export const isLate = (data: ProjectData, i: Issue) => !!i.due_date && i.due_date < today() && !isClosed(data, i)
+
 /** Mengganti isi kolom beserta nilai yang dipegang komponen Input. */
 export function setField(el: HTMLInputElement, value: string) {
   el.value = value

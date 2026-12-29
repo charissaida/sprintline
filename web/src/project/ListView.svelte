@@ -1,46 +1,23 @@
 <script lang="ts">
-  import { NativeSelect } from '$lib/components/ui/native-select'
-  import { priorityNames, type Issue, type Priority, type State } from '../lib/api'
-  import { groupings, type GroupBy } from '../lib/filter'
+  import type { Issue, State } from '../lib/api'
+  import { grouped, type GroupBy } from '../lib/filter'
   import { byOrder, type ProjectData } from '../lib/project.svelte'
+  import GroupPicker from './GroupPicker.svelte'
   import Meta from './Meta.svelte'
   import PriorityMark from './PriorityMark.svelte'
   import StateBar from './StateBar.svelte'
   import StateSelect from './StateSelect.svelte'
   import Virtual from './Virtual.svelte'
-  import { t } from '../lib/i18n.svelte'
 
   let { data, issues, base, canEdit, by = $bindable() }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean; by: GroupBy } = $props()
   type Row = { kind: 'group'; id: string; name: string; count: number; state?: State } | { kind: 'issue'; id: string; issue: Issue }
 
-  const rows = $derived.by(() => {
-    const groups: { id: string; name: string }[] =
-      by === 'state'
-        ? data.detail!.states
-        : by === 'priority'
-          ? (Object.keys(priorityNames) as Priority[]).map((id) => ({ id, name: t(priorityNames[id]) }))
-          : by === 'cycle'
-            ? [...data.detail!.cycles, { id: '', name: t('Tanpa sprint') }]
-            : by === 'module'
-              ? [...data.detail!.modules, { id: '', name: t('Tanpa modul') }]
-              : [...data.detail!.people.map((p) => ({ id: p.user_id, name: p.name })), { id: '', name: t('Belum ditugaskan') }]
-    const known = new Set(groups.map((g) => g.id))
-    const held = new Map<string, Issue[]>()
-    for (const i of issues) {
-      const all = by === 'state' ? [i.state_id] : by === 'priority' ? [i.priority] : by === 'cycle' ? [i.cycle_id ?? ''] : by === 'module' ? [i.module_id ?? ''] : i.assignees
-      const keys = all.filter((k) => known.has(k))
-      if (!keys.length) keys.push('')
-      for (const k of keys) held.get(k)?.push(i) ?? held.set(k, [i])
-    }
-    const out: Row[] = []
-    for (const g of groups) {
-      const list = held.get(g.id)
-      if (!list) continue
-      out.push({ kind: 'group', id: 'g' + g.id, name: g.name, count: list.length, state: data.detail!.states.find((s) => s.id === g.id) })
-      for (const issue of list.sort(byOrder)) out.push({ kind: 'issue', id: g.id + issue.id, issue })
-    }
-    return out
-  })
+  const rows = $derived(
+    grouped(data, issues, by).flatMap(({ id, name, list }): Row[] => [
+      { kind: 'group', id: 'g' + id, name, count: list.length, state: data.detail!.states.find((s) => s.id === id) },
+      ...list.sort(byOrder).map((issue): Row => ({ kind: 'issue', id: id + issue.id, issue })),
+    ]),
+  )
 </script>
 
 {#snippet line(i: Issue)}
@@ -55,12 +32,7 @@
   </div>
 {/snippet}
 
-<label class="hint flex items-center gap-1 px-4 whitespace-nowrap md:px-6">
-  {t('Kelompokkan menurut')}
-  <NativeSelect variant="ghost" class="w-auto" bind:value={by} onchange={() => localStorage.setItem('group-by', by)}>
-    {#each Object.entries(groupings) as [id, name] (id)}<option value={id}>{t(name)}</option>{/each}
-  </NativeSelect>
-</label>
+<div class="px-4 md:px-6"><GroupPicker bind:by /></div>
 
 <Virtual items={rows} size={48} key={(r) => r.id}>
   {#snippet row(r)}

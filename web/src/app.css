@@ -78,6 +78,14 @@
   .chip { @apply flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm hover:border-foreground; }
   .text-action { @apply min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline; }
 
+  /* Garis waktu: satu garis tipis per minggu dan satu garis merah bata untuk hari ini. */
+  .gantt { width: calc(var(--side) + var(--track)); }
+  .gantt-lines {
+    background:
+      linear-gradient(var(--color-mark), var(--color-mark)) calc(var(--side) + var(--now)) 0 / 2px 100% no-repeat,
+      repeating-linear-gradient(to right, var(--color-border) 0 1px, transparent 1px var(--week)) var(--side) 0;
+  }
+
   /* Teks dari editor. Berlaku sama saat ditulis dan saat dibaca. */
   .prose { @apply text-base wrap-anywhere md:text-sm; }
   .prose > * + *, .prose li > * + * { @apply mt-2; }
