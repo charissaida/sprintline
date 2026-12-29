@@ -239,7 +239,7 @@ func (s *Store) CreateComment(ctx context.Context, userID, projectID, issueID, i
 		var note notice
 		note.add(NoteMention, mentions(body))
 		note.add(NoteComment, follow)
-		out.Notified, err = note.send(ctx, c, p, userID, issueID, id)
+		out.Notified, err = note.send(ctx, c, p, userID, target{issue: issueID, comment: id})
 		return err
 	})
 	if isUnique(err) { // ID dipakai komentar di tugas lain
@@ -271,7 +271,7 @@ func (s *Store) UpdateComment(ctx context.Context, userID, projectID, issueID, i
 		}
 		var note notice
 		note.add(NoteMention, added(mentions(cur.Body), mentions(body)))
-		out.Notified, err = note.send(ctx, c, p, userID, issueID, id)
+		out.Notified, err = note.send(ctx, c, p, userID, target{issue: issueID, comment: id})
 		return err
 	})
 	return out, err

@@ -15,6 +15,7 @@ import (
 var sentences = map[string][2]string{
 	store.NoteMention:  {"%s menyebut Anda di %s", "%s mentioned you in %s"},
 	store.NoteAssigned: {"%s menugaskan %s kepada Anda", "%s assigned %s to you"},
+	"page":             {"%s menyebut Anda di halaman %s", "%s mentioned you on a page in %s"},
 	store.NoteComment:  {"%s berkomentar di %s", "%s commented on %s"},
 }
 
@@ -26,10 +27,16 @@ func describe(n store.Notification, english bool) string {
 	if actor == "" {
 		actor = [2]string{"Pengguna lama", "Former user"}[i]
 	}
+	if n.PageID != "" {
+		return fmt.Sprintf(sentences["page"][i], actor, n.Identifier)
+	}
 	return fmt.Sprintf(sentences[n.Type][i], actor, fmt.Sprintf("%s-%d", n.Identifier, n.Number))
 }
 
 func path(n store.Notification) string {
+	if n.PageID != "" {
+		return fmt.Sprintf("/w/%s/%s/pages/%s", n.Workspace, n.Identifier, n.PageID)
+	}
 	return fmt.Sprintf("/w/%s/%s/%d", n.Workspace, n.Identifier, n.Number)
 }
 
@@ -45,7 +52,7 @@ func (w *Worker) push(ctx context.Context, j store.Job) error {
 	if err != nil {
 		return err
 	}
-	message, err := json.Marshal(map[string]string{"title": describe(t.Note, t.English), "body": t.Note.Title, "url": path(t.Note), "tag": t.Note.IssueID})
+	message, err := json.Marshal(map[string]string{"title": describe(t.Note, t.English), "body": t.Note.Title, "url": path(t.Note), "tag": t.Note.IssueID + t.Note.PageID})
 	if err != nil {
 		return err
 	}

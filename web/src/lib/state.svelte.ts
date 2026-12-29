@@ -1,15 +1,29 @@
 import { api, ApiError, message, read, type Project, type User, type Workspace } from './api'
+import { t } from './i18n.svelte'
 import { cache } from './offline.svelte'
 
 export const route = $state({ path: location.pathname })
 
+/** Tulisan yang belum disimpan. Selama menyala, setiap perpindahan halaman ditanyakan dulu. */
+export const unsaved = { on: false }
+function mayLeave() {
+  if (unsaved.on && !confirm(t('Tulisan Anda belum disimpan. Tutup tanpa menyimpan?'))) return false
+  unsaved.on = false
+  return true
+}
+addEventListener('beforeunload', (e) => unsaved.on && e.preventDefault())
+
 export function go(path: string, replace = false) {
+  if (!replace && !mayLeave()) return
   history[replace ? 'replaceState' : 'pushState'](null, '', path)
   route.path = location.pathname
   scrollTo(0, 0)
 }
 
-addEventListener('popstate', () => (route.path = location.pathname))
+addEventListener('popstate', () => {
+  if (mayLeave()) route.path = location.pathname
+  else history.pushState(null, '', route.path)
+})
 
 /** Menangani klik pada tautan internal tanpa memuat ulang halaman. */
 export function onLink(e: MouseEvent) {

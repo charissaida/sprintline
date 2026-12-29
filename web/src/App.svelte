@@ -90,7 +90,7 @@
 {:else if ws && code === 'settings'}
   {#key ws.id}<WorkspaceSettings id={ws.id} />{/key}
 {:else if ws && project}
-  {#key project.id}<Project {project} workspace={ws} sub={parts?.[2] ?? ''} />{/key}
+  {#key project.id}<Project {project} workspace={ws} sub={parts?.[2] ?? ''} item={parts?.[3] ?? ''} />{/key}
 {:else if ws && projectError}
   <p role="alert" class="p-8 text-center">{projectError}</p>
 {:else if ws && code && !projects.byWorkspace[ws.id]}

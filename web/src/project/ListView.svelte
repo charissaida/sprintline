@@ -1,6 +1,7 @@
 <script lang="ts">
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { priorityNames, type Issue, type Priority, type State } from '../lib/api'
+  import { groupings, type GroupBy } from '../lib/filter'
   import { byOrder, type ProjectData } from '../lib/project.svelte'
   import Meta from './Meta.svelte'
   import PriorityMark from './PriorityMark.svelte'
@@ -9,9 +10,7 @@
   import Virtual from './Virtual.svelte'
   import { t } from '../lib/i18n.svelte'
 
-  let { data, issues, base, canEdit }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean } = $props()
-  type By = 'state' | 'priority' | 'assignee' | 'cycle' | 'module'
-  let by = $state<By>((localStorage.getItem('group-by') as By) || 'state')
+  let { data, issues, base, canEdit, by = $bindable() }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean; by: GroupBy } = $props()
   type Row = { kind: 'group'; id: string; name: string; count: number; state?: State } | { kind: 'issue'; id: string; issue: Issue }
 
   const rows = $derived.by(() => {
@@ -59,11 +58,7 @@
 <label class="hint flex items-center gap-1 px-4 whitespace-nowrap md:px-6">
   {t('Kelompokkan menurut')}
   <NativeSelect variant="ghost" class="w-auto" bind:value={by} onchange={() => localStorage.setItem('group-by', by)}>
-    <option value="state">Status</option>
-    <option value="priority">{t('Prioritas')}</option>
-    <option value="assignee">{t('Penanggung jawab')}</option>
-    <option value="cycle">Sprint</option>
-    <option value="module">{t('Modul')}</option>
+    {#each Object.entries(groupings) as [id, name] (id)}<option value={id}>{t(name)}</option>{/each}
   </NativeSelect>
 </label>
 

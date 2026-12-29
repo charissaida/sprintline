@@ -2,22 +2,20 @@
   import { Input } from '$lib/components/ui/input'
   import { NativeSelect } from '$lib/components/ui/native-select'
   import { priorityNames, type Issue, type IssueDetail, type Priority } from '../lib/api'
+  import type { SortBy as Col } from '../lib/filter'
   import { setField, type ProjectData } from '../lib/project.svelte'
   import GroupSelect from './GroupSelect.svelte'
   import StateSelect from './StateSelect.svelte'
   import Virtual from './Virtual.svelte'
   import { t, type Key } from '../lib/i18n.svelte'
 
-  let { data, issues, base, canEdit }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean } = $props()
-  type Col = 'number' | 'title' | 'state' | 'priority' | 'start_date' | 'due_date' | 'estimate' | 'cycle' | 'module'
+  let { data, issues, base, canEdit, sort = $bindable(), down = $bindable() }: { data: ProjectData; issues: Issue[]; base: string; canEdit: boolean; sort: Col; down: boolean } = $props()
   const hasCycle = $derived(data.detail!.cycles.length > 0)
   const hasModule = $derived(data.detail!.modules.length > 0)
   const cols = $derived<[Col, Key][]>( [['number', 'Kode'], ['title', 'Judul'], ['state', 'Status'], ['priority', 'Prioritas'], ['start_date', 'Mulai'], ['due_date', 'Tenggat'], ['estimate', 'Poin'], ...(hasCycle ? [['cycle', 'Sprint'] as [Col, Key]] : []), ...(hasModule ? [['module', 'Modul'] as [Col, Key]] : [])])
   const grid = 'grid items-center gap-2 px-4 md:px-6'
   const columns = $derived('6rem minmax(16rem,1fr) 10rem 10rem 9rem 9rem 5rem' + ' 10rem'.repeat(cols.length - 7))
   const wide = $derived(['min-w-[71rem]', 'min-w-[82rem]', 'min-w-[92rem]'][cols.length - 7])
-  let sort = $state<Col>('number')
-  let down = $state(true)
 
   const sorted = $derived.by(() => {
     const states = new Map(data.detail!.states.map((s, i) => [s.id, i]))

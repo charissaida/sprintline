@@ -5,7 +5,8 @@ export type Note = {
   id: string
   type: 'mention' | 'assigned' | 'comment'
   actor: string
-  issue_id: string
+  issue_id?: string
+  page_id?: string
   number: number
   title: string
   identifier: string
@@ -26,7 +27,7 @@ export async function checkInbox() {
 }
 
 /** Tanpa ID berarti semua yang datang sampai `until`. */
-export async function markRead(body: { issue_id: string } | { until: number }) {
+export async function markRead(body: { issue_id: string } | { page_id: string } | { until: number }) {
   await api('POST', '/notifications/read', body)
   await checkInbox()
 }

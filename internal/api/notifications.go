@@ -37,6 +37,7 @@ func (s *Server) unread(w http.ResponseWriter, r *http.Request, u store.User) er
 func (s *Server) readNotifications(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var in struct {
 		IssueID string `json:"issue_id"`
+		PageID  string `json:"page_id"`
 		Until   int64  `json:"until"`
 	}
 	if err := decode(r, &in); err != nil {
@@ -45,7 +46,7 @@ func (s *Server) readNotifications(w http.ResponseWriter, r *http.Request, u sto
 	if in.Until == 0 {
 		in.Until = time.Now().UnixMilli()
 	}
-	n, err := s.store.ReadNotifications(r.Context(), u.ID, in.IssueID, in.Until)
+	n, err := s.store.ReadNotifications(r.Context(), u.ID, in.IssueID+in.PageID, in.Until)
 	if n > 0 {
 		s.hub.notify([]string{u.ID}) // tab dan perangkat lain ikut diperbarui
 	}

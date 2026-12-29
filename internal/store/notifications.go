@@ -31,7 +31,8 @@ type Notification struct {
 	ID         string `json:"id"`
 	Type       string `json:"type"`
 	Actor      string `json:"actor"`
-	IssueID    string `json:"issue_id"`
+	IssueID    string `json:"issue_id,omitempty"`
+	PageID     string `json:"page_id,omitempty"`
 	Number     int    `json:"number"`
 	Title      string `json:"title"`
 	Identifier string `json:"identifier"`
@@ -55,19 +56,21 @@ type PushTarget struct {
 const (
 	// Akses diperiksa saat membaca, jadi notifikasi hilang begitu aksesnya dicabut.
 	// Syaratnya sama dengan projectRole yang tidak kosong.
-	noteFrom = ` FROM notifications n JOIN issues i ON i.id = n.issue_id JOIN projects p ON p.id = i.project_id
+	noteFrom = ` FROM notifications n LEFT JOIN issues i ON i.id = n.issue_id LEFT JOIN pages g ON g.id = n.page_id
+		JOIN projects p ON p.id = COALESCE(i.project_id, g.project_id)
 		JOIN workspaces k ON k.id = p.workspace_id
 		JOIN workspace_members w ON w.workspace_id = p.workspace_id AND w.user_id = n.user_id
 		LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = n.user_id
 		LEFT JOIN users a ON a.id = n.actor_id
-		WHERE (w.role = 'admin' OR m.role IS NOT NULL OR (w.role = 'member' AND p.network_type = 'public')) AND `
-	noteSelect = `SELECT n.id, n.type, COALESCE(a.name, ''), i.id, i.sequence_id, i.title, p.identifier, k.slug,
+		WHERE (w.role = 'admin' OR m.role IS NOT NULL OR (w.role = 'member' AND p.network_type = 'public'))
+		AND (g.id IS NULL OR g.access_type = 'public' OR g.created_by = n.user_id) AND `
+	noteSelect = `SELECT n.id, n.type, COALESCE(a.name, ''), COALESCE(n.issue_id, ''), COALESCE(n.page_id, ''), COALESCE(i.sequence_id, 0), COALESCE(i.title, g.name), p.identifier, k.slug,
 		CASE WHEN n.read_at IS NULL THEN 0 ELSE 1 END, n.created_at` + noteFrom
 )
 
 func (v *Notification) scan(scan func(...any) error) error {
 	var read int
-	err := scan(&v.ID, &v.Type, &v.Actor, &v.IssueID, &v.Number, &v.Title, &v.Identifier, &v.Workspace, &read, &v.CreatedAt)
+	err := scan(&v.ID, &v.Type, &v.Actor, &v.IssueID, &v.PageID, &v.Number, &v.Title, &v.Identifier, &v.Workspace, &read, &v.CreatedAt)
 	v.Read = read == 1
 	return err
 }
@@ -87,12 +90,12 @@ func (s *Store) Unread(ctx context.Context, userID string) (n int, err error) {
 	return n, err
 }
 
-// ReadNotifications menandai satu tugas, atau semuanya jika issueID kosong. Yang datang
+// ReadNotifications menandai satu tugas atau halaman, atau semuanya jika targetID kosong. Yang datang
 // setelah until belum sempat dilihat, jadi dibiarkan.
-func (s *Store) ReadNotifications(ctx context.Context, userID, issueID string, until int64) (int64, error) {
+func (s *Store) ReadNotifications(ctx context.Context, userID, targetID string, until int64) (int64, error) {
 	q, args := "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND created_at <= ?", []any{now(), userID, until}
-	if issueID != "" {
-		q, args = q+" AND issue_id = ?", append(args, issueID)
+	if targetID != "" {
+		q, args = q+" AND COALESCE(issue_id, page_id) = ?", append(args, targetID)
 	}
 	return s.exec(ctx, q, args...)
 }
@@ -130,9 +133,14 @@ func (n *notice) add(typ string, ids []string) {
 	}
 }
 
+// target adalah tempat kejadiannya: tugas (dengan atau tanpa komentar) atau halaman.
+type target struct{ issue, page, comment string }
+
+func nullable(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+
 // send menyimpan notifikasi beserta job pengirimannya dalam transaksi perubahan itu sendiri.
 // Pelaku dan orang tanpa akses dilewati. Hasilnya adalah penerimanya.
-func (n *notice) send(ctx context.Context, c conn, p Project, actorID, issueID, commentID string) (sent []string, err error) {
+func (n *notice) send(ctx context.Context, c conn, p Project, actorID string, at target) (sent []string, err error) {
 	if len(n.order) == 0 || len(n.order) == 1 && n.order[0] == actorID {
 		return nil, nil
 	}
@@ -146,8 +154,8 @@ func (n *notice) send(ctx context.Context, c conn, p Project, actorID, issueID, 
 			continue
 		}
 		var one int
-		err := c.row(ctx, `SELECT 1 FROM notifications WHERE user_id = ? AND issue_id = ? AND type = ? AND read_at IS NULL
-			AND COALESCE(comment_id, '') = ? LIMIT 1`, id, issueID, n.kind[id], commentID).Scan(&one)
+		err := c.row(ctx, `SELECT 1 FROM notifications WHERE user_id = ? AND COALESCE(issue_id, page_id) = ? AND type = ? AND read_at IS NULL
+			AND COALESCE(comment_id, '') = ? LIMIT 1`, id, at.issue+at.page, n.kind[id], at.comment).Scan(&one)
 		if err == nil {
 			continue // yang sama masih menunggu dibaca
 		}
@@ -155,8 +163,8 @@ func (n *notice) send(ctx context.Context, c conn, p Project, actorID, issueID, 
 			return nil, err
 		}
 		note, t := NewID(), now()
-		if _, err := c.exec(ctx, "INSERT INTO notifications (id, user_id, issue_id, comment_id, actor_id, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			note, id, issueID, sql.NullString{String: commentID, Valid: commentID != ""}, actorID, n.kind[id], t); err != nil {
+		if _, err := c.exec(ctx, "INSERT INTO notifications (id, user_id, issue_id, page_id, comment_id, actor_id, type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			note, id, nullable(at.issue), nullable(at.page), nullable(at.comment), actorID, n.kind[id], t); err != nil {
 			return nil, err
 		}
 		rows, err := c.rows(ctx, "SELECT x.id FROM push_subscriptions x JOIN sessions s ON s.id = x.session_id WHERE x.user_id = ? AND s.expires_at > ?", id, t)
@@ -189,7 +197,7 @@ func notifyIssue(ctx context.Context, c conn, p Project, actorID string, old, ne
 	var n notice
 	n.add(NoteAssigned, added(old.Assignees, new.Assignees))
 	n.add(NoteMention, added(mentions(old.Description), mentions(new.Description)))
-	return n.send(ctx, c, p, actorID, new.ID, "")
+	return n.send(ctx, c, p, actorID, target{issue: new.ID})
 }
 
 // Digest mengembalikan notifikasi yang perlu diemail. Kosong jika semuanya sudah dibaca atau

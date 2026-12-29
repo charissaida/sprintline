@@ -1,3 +1,4 @@
+import type { ViewSettings } from './filter'
 import { lang, t, type Key } from './i18n.svelte'
 import { cache, net } from './offline.svelte'
 
@@ -22,7 +23,11 @@ export type Label = { id: string; name: string; color: string }
 export type Person = { user_id: string; name: string; role: Role; explicit: boolean }
 export type Cycle = { id: string; name: string; start_date: string; end_date: string }
 export type Module = { id: string; name: string; lead_id: string | null; target_date: string | null; members: string[] }
-export type ProjectDetail = { project: Project; states: State[]; labels: Label[]; people: Person[]; cycles: Cycle[]; modules: Module[] }
+export type Layout = 'list' | 'board' | 'table'
+export type SavedView = { id: string; name: string; layout: Layout; filters: ViewSettings; access: 'public' | 'private'; created_by: string | null }
+export type PageInfo = { id: string; name: string; locked: boolean; access: 'public' | 'private'; version: number; created_by: string | null; creator: string; updated_at: number }
+export type Page = PageInfo & { body: string }
+export type ProjectDetail = { project: Project; states: State[]; labels: Label[]; people: Person[]; cycles: Cycle[]; modules: Module[]; views: SavedView[] }
 export type Priority = 'urgent' | 'high' | 'medium' | 'low' | 'none'
 export type Issue = {
   id: string

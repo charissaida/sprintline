@@ -19,6 +19,9 @@ export class ProjectData {
   /** Naik setiap kali komentar atau lampiran sebuah tugas berubah. Kunci kosong berarti semuanya. */
   changes = new SvelteMap<string, number>()
 
+  /** Naik setiap kali ada halaman yang berubah. */
+  pagesChanged = $state(0)
+
   #server = new Map<string, Issue>()
   #ops: Op[] = []
   #queue = new Map<string, Promise<boolean>>()
@@ -47,8 +50,9 @@ export class ProjectData {
   #connect() {
     const es = (this.#source = new EventSource('/api' + this.path + '/events'))
     // "ready" juga datang setelah tersambung ulang; kejadian yang terlewat ditutup dengan memuat ulang.
-    es.addEventListener('ready', () => (this.load(), this.#bump('')))
+    es.addEventListener('ready', () => (this.load(), this.#bump(''), this.pagesChanged++))
     es.addEventListener('timeline', (e) => this.#bump(JSON.parse(e.data).id))
+    es.addEventListener('pages', () => this.pagesChanged++)
     es.addEventListener('notify', checkInbox)
     es.addEventListener('reload', () => this.load())
     es.addEventListener('project', () => this.loadDetail().catch(() => {}))

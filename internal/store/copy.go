@@ -11,7 +11,7 @@ import (
 var copyTables = []string{
 	"users", "sessions", "auth_tokens", "workspaces", "workspace_members", "invitations",
 	"projects", "project_members", "states", "labels", "cycles", "modules", "module_members", "issues", "issue_assignees", "issue_labels",
-	"issue_comments", "issue_activities", "attachments", "notifications", "push_subscriptions", "jobs",
+	"issue_comments", "issue_activities", "attachments", "pages", "views", "notifications", "push_subscriptions", "jobs",
 }
 
 // CopyTo menyalin seluruh data ke database lain yang masih kosong. Semuanya atau tidak sama sekali.

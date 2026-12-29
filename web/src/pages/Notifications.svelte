@@ -26,6 +26,7 @@
   function describe(n: Note) {
     const who = n.actor || t('Mantan anggota')
     const code = `${n.identifier}-${n.number}`
+    if (n.page_id) return t('{0} menyebut Anda di halaman {1}', who, n.identifier)
     if (n.type === 'mention') return t('{0} menyebut Anda di {1}', who, code)
     if (n.type === 'assigned') return t('{0} menugaskan {1} kepada Anda', who, code)
     return t('{0} berkomentar di {1}', who, code)
@@ -56,7 +57,7 @@
       <ul class="rows mt-6">
         {#each list as n (n.id)}
           <li>
-            <a href={`/w/${n.workspace}/${n.identifier}/${n.number}`} class="flex min-h-16 items-center gap-3 px-2 py-3 hover:bg-card">
+            <a href={`/w/${n.workspace}/${n.identifier}/${n.page_id ? 'pages/' + n.page_id : n.number}`} class="flex min-h-16 items-center gap-3 px-2 py-3 hover:bg-card">
               <span class={['h-3 w-1.5 shrink-0 rounded-full', !n.read && 'bg-mark']} aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
                 <span class={['block truncate', n.read ? 'font-medium' : 'font-bold']}>{n.title}{#if !n.read}<span class="sr-only">, {t('belum dibaca')}</span>{/if}</span>

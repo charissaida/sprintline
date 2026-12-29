@@ -59,6 +59,7 @@ type ProjectDetail struct {
 	People  []Person `json:"people"`
 	Cycles  []Cycle  `json:"cycles"`
 	Modules []Module `json:"modules"`
+	Views   []View   `json:"views"`
 }
 
 func rank(role string) int {
@@ -142,7 +143,10 @@ func (s *Store) ProjectDetail(ctx context.Context, userID, id string) (d Project
 	if d.Cycles, err = cycles(ctx, s.conn, id); err != nil {
 		return d, err
 	}
-	d.Modules, err = modules(ctx, s.conn, id)
+	if d.Modules, err = modules(ctx, s.conn, id); err != nil {
+		return d, err
+	}
+	d.Views, err = views(ctx, s.conn, userID, id)
 	return d, err
 }
 

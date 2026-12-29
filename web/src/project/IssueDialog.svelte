@@ -8,7 +8,7 @@
   import { ApiError, message, priorityNames, read, type IssueDetail, type Priority, type Timeline as TimelineData } from '../lib/api'
   import { byOrder, mentionable, type ProjectData } from '../lib/project.svelte'
   import { inbox, markRead } from '../lib/inbox.svelte'
-  import { session } from '../lib/state.svelte'
+  import { session, unsaved } from '../lib/state.svelte'
   import { setField } from '../lib/project.svelte'
   import { notify } from '../lib/notify'
   import * as Sheet from '$lib/components/ui/sheet'
@@ -116,10 +116,10 @@
     editing = false
   }
 
-  function leave() {
-    if ((dirty || commentDirty) && !confirm(t('Tulisan Anda belum disimpan. Tutup tanpa menyimpan?'))) return
-    close()
-  }
+  $effect(() => {
+    unsaved.on = dirty || commentDirty
+    return () => (unsaved.on = false)
+  })
 
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
@@ -145,6 +145,7 @@
     if (!confirm(t('Hapus {0}? Tindakan ini tidak dapat dibatalkan.', `${project.identifier}-${number}`))) return
     try {
       await data.delete(issue!.id)
+      unsaved.on = false
       close()
     } catch (e) {
       data.error = message(e)
@@ -153,13 +154,13 @@
 </script>
 
 <!-- Panel ditutup oleh perpindahan alamat, sehingga perubahan yang belum disimpan sempat ditanyakan. -->
-<Sheet.Root bind:open={() => true, (open) => open || leave()}>
+<Sheet.Root bind:open={() => true, (open) => open || close()}>
 <Sheet.Content showCloseButton={false} class="w-full! max-w-2xl! gap-0 overflow-y-auto border-l-0! text-base">
   <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-card px-4 py-2">
     <Sheet.Title class="hint font-normal tabular-nums"><span class="sr-only">{t('Detail tugas')} </span>{project.identifier}-{number}</Sheet.Title>
     <span class="ml-auto"></span>
     {#if issue && canDelete}<Button variant="destructive" onclick={remove}>{t('Hapus')}</Button>{/if}
-    <Button variant="outline" onclick={leave}>{t('Tutup')}</Button>
+    <Button variant="outline" onclick={close}>{t('Tutup')}</Button>
   </div>
   {#if error}
     <p role="alert" class="p-6">{error}</p>
